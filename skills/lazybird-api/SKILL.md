@@ -143,7 +143,7 @@ The same project flow as the MCP tools, as REST routes (the reference has every 
 1. `POST /projects {"name"}` → `201 { project: { id, projectUrl, ... } }`.
 2. `GET /projects/change-schema` → the JSON Schema of every change, plus a `guide` to building the picture and sound. Then `PATCH /projects/{id} {"changes":[...]}`: the same actions as `edit_project` (`insert_voiceover`, `add_block`, `set_canvas`, `add_animation`...), up to 200, all or none. The response has `ids` for your refs and `needSpeechBlockIds`.
 3. `POST /projects/{id}/speech {}` → `202`. Poll `GET /projects/{id}` until no voiceover block is `speech being made`.
-4. `POST /projects/{id}/exports {"type":"video","format":"mp4"}` → `202 { export }`. Poll `GET /projects/{id}/exports/{exportId}` until `status` is `completed` (then `url` is the file) or `failed`. Same types and formats as the table above, plus `phone` for audio `wav`.
+4. `POST /projects/{id}/exports {"type":"video","format":"mp4"}` → `202 {"export": {...}}`. Poll `GET /projects/{id}/exports/{exportId}` until `status` is `completed` (then `url` is the file) or `failed`. Same types and formats as the table above, plus `phone` for audio `wav`.
 5. `POST /projects/{id}/share` → `{ url }`.
 
 - Media: `POST /projects/{id}/uploads/from-url {"url","name"}` for a public file, or `POST /projects/{id}/uploads {"fileName","type":"image|video|audio","size"}`, then POST the file as a form to the returned `uploadUrl` (each of `uploadFields` first, the file last as `file`), then `POST /projects/{id}/uploads/{uploadId}/finalize`. Up to 100 MB a file. Use the upload's `url` in `add_block`.

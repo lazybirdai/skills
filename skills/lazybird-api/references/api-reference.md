@@ -499,9 +499,9 @@ Makes speech for every block that needs it, or only `blockIds`; `regenerate: tru
 ### Render (export)
 
 ```http
-POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 { export }
-GET /projects/{projectId}/exports                                         → { exports }
-GET /projects/{projectId}/exports/{exportId}                              → { export }
+POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 {"export": {...}}
+GET /projects/{projectId}/exports                                         → {"exports": [...]}
+GET /projects/{projectId}/exports/{exportId}                              → {"export": {...}}
 ```
 
 | `type` | `format` | Options |
