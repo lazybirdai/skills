@@ -162,7 +162,7 @@ Every voice, cloned voices included, can speak every supported language through 
 
 | Field | Notes |
 |---|---|
-| `id` | Pass as `voiceId`. Treat it as opaque: copy it from `GET /voices`, never build it from a name. Voices cloned before the unified voice list also accept their legacy `pv:` id. |
+| `id` | Use it as `voiceId`. Treat it as opaque: copy it from `GET /voices`, never build it from a name. Voices cloned before the unified voice list also accept their legacy `pv:` id. |
 | `displayName`, `description` | Name, plus the character, show or use case for community voices |
 | `language` | Primary BCP-47 locale, e.g. `en-US`, `ja-JP` |
 | `detectedLanguage` | Language heard in the voice's sample, as a bare code such as `vi`. `language` wins when both are set. |
@@ -452,7 +452,7 @@ POST /projects/{projectId}/duplicate     {"name"?}                       → 201
 DELETE /projects/{projectId}
 ```
 
-- A project summary has `id`, `name`, `kind` (`audio`, or `video` once it has a picture), `voiceIds`, `firstLine`, `version`, `thumbnailUrl`, `projectUrl`, `createdAt`, `updatedAt`. `limit` is 1–100 (default 20); pass `nextCursor` back as `cursor`.
+- A project summary has `id`, `name`, `kind` (`audio`, or `video` once it has a picture), `voiceIds`, `firstLine`, `version`, `thumbnailUrl`, `projectUrl`, `createdAt`, `updatedAt`. `limit` is 1–100 (default 20). Send `nextCursor` back as `cursor` for the next page.
 - A new project has one empty voiceover block.
 - `GET /projects/{projectId}` returns the voiceover in order (each block's `id`, `start`, `duration`, voice, settings, pauses, `text` and `speech` state), the voices it uses, the canvas, tracks, timeline blocks (elements, video, images, audio), animations, styles, variables and uploads. `speech` is `has speech`, `speech being made`, `needs speech`, `speech failed` or `empty`. When speech stopped because the account ran out of credits, the read has `outOfCredits` with a `message` and an `upgradeUrl`.
 

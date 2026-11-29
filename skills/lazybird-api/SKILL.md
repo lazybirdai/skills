@@ -50,7 +50,7 @@ The Lazybird plugin connects the MCP server. The user signs in to Lazybird once 
 2. `generate_speech`, then share the link. To save a file, download it: `curl -sSL -o voiceover.mp3 "<audioUrl>"`.
 3. Before long jobs or batches, check `get_account`. When the user runs out, say so and link https://www.lazybird.app/pricing.
 
-- Every voice, cloned ones included, speaks every supported language. For text in another language than the voice's, pass `locale` with a region (`es-ES`).
+- Every voice, cloned ones included, speaks every supported language. For text in another language than the voice's, set `locale` with a region (`es-ES`).
 - `speed` runs from 0.5 to 2; 1 is normal.
 - Treat voice ids as opaque: copy them from `search_voices`, never build them from a name.
 - `generate_speech` speaks plain text at a speed. For SSML (pauses, pronunciations), pitch, volume or a speaking style, put the script in a project: voiceover blocks take `ssml` and `voiceSettings`.
@@ -102,7 +102,7 @@ curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
 - Send exactly one of `text` and `ssml`, and not an empty one. Anything else is a `400`, and so is any field the API doesn't document, in the body or in `settings`.
 - SSML supports only `<speak>`, `<break time="500ms|2s"/>` (max 60s), `<phoneme alphabet="ipa" ph="...">word</phoneme>` and `<sub alias="spoken words">word</sub>`. Any other tag (`<prosody>`, `<emphasis>`, `<say-as>`, `<voice>`...) is a `400`. Use `settings` for speed, pitch and volume instead. Escape `&`, `<`, `>` in text, and escape quotes inside JSON.
 - `settings.style` only works with a value from the voice's `styleList` (most voices have none). Other values are ignored, together with `styleIntensity`.
-- For text in another language than the voice's `language`, pass `settings.locale` as a locale with a region (`es-ES`; a bare `es` is a `400`).
+- For text in another language than the voice's `language`, set `settings.locale` as a locale with a region (`es-ES`; a bare `es` is a `400`).
 - Before spending a lot of credits (long scripts, batches), check `GET /me` → `credits.remaining`.
 
 ### Finding a voice
@@ -122,7 +122,7 @@ curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
 curl -sS "https://api.lazybird.app/v2/voices?language=en-US"
 ```
 
-Filters: `q` (search words, all must match), `language` (a locale like `ja-JP`, or `ja` for all its locales), `gender`, `labels` (comma-separated, all must match), `sort` (`recommended` default, `trending` for most uses in the last 7 days, `usage`, `recent`, `name`). To page, add `section=library` (or `myVoices`) and pass each response's `nextCursor` back as `cursor` with the same filters and sort; the last page has none. A malformed cursor, one from another sort, or one whose voice was removed is a `400`: start again from the first page.
+Filters: `q` (search words, all must match), `language` (a locale like `ja-JP`, or `ja` for all its locales), `gender`, `labels` (comma-separated, all must match), `sort` (`recommended` default, `trending` for most uses in the last 7 days, `usage`, `recent`, `name`). To page, add `section=library` (or `myVoices`) and send each response's `nextCursor` back as `cursor` with the same filters and sort; the last page has none. A malformed cursor, one from another sort, or one whose voice was removed is a `400`: start again from the first page.
 
 Useful fields are `id`, `displayName`, `description`, `language` (primary locale), `gender` (`female`, `male` or `unknown`), `labels`, `styleList`, `previewUrl` (an MP3 to audition), `avatar` (an absolute image URL), `scope` (`global` built-in, `community` published by users, `user` a private clone), `mine` and `stats.usageCount7d`. Fields without a value are left out; the reference lists them all.
 
