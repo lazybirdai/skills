@@ -496,7 +496,7 @@ POST /projects/{projectId}/speech   {"blockIds"?: [...], "regenerate"?: true}   
 
 Makes speech for every block that needs it, or only `blockIds`; `regenerate: true` also redoes blocks that have speech. Poll `GET /projects/{projectId}` every few seconds until no block is `speech being made`. Then each block has its `start` and `duration`: time the picture to them.
 
-### Render (export)
+### Render an export
 
 ```http
 POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 {"export": {...}}
