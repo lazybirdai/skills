@@ -298,7 +298,7 @@ async function lazybirdTts(apiKey, text, voiceId, outPath, settings) {
     body: JSON.stringify({ voiceId, text, settings }),
     signal: AbortSignal.timeout(300_000),
   });
-  if (!res.ok) throw new Error(`Lazybird ${res.status}: ${(await res.json()).error}`);
+  if (!res.ok) throw new Error("Lazybird " + res.status + ": " + (await res.json()).error);
   await writeFile(outPath, Buffer.from(await res.arrayBuffer()));
 }
 
