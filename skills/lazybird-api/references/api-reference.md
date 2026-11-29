@@ -129,11 +129,10 @@ GET /voices
 | `cursor` | The previous page's `nextCursor`, together with `section` |
 
 ```bash
-API=https://api.lazybird.app/v2
-curl -sS "$API/voices?language=en-US&gender=female" | jq -r '.library[] | [.id,.displayName,(.styleList//[]|join(","))] | @tsv'
-curl -sS "$API/voices?labels=Character" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
-curl -sS "$API/voices?q=narrator" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
-curl -sS "$API/voices?section=myVoices" -H "X-API-Key: YOUR_API_KEY" | jq -r '.myVoices[] | [.id,.displayName] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?language=en-US&gender=female"
+curl -sS "https://api.lazybird.app/v2/voices?labels=Character"
+curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
+curl -sS "https://api.lazybird.app/v2/voices?section=myVoices" -H "X-API-Key: YOUR_API_KEY"
 ```
 
 Order: both sections follow `sort` exactly, and voices that tie are ordered by `id`, so the order stays the same from page to page. Voices the caller starred in the Studio carry `"favorite": true` but keep their place.
@@ -529,7 +528,7 @@ GET /projects/{projectId}/uploads                                               
 
 ```bash
 # uploadFields → one -F per field, in order; the file goes last
-curl -X POST "$UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..." \
+curl -X POST "UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..." \
   -F "X-Amz-Signature=..." ... -F "file=@clip.mp4"
 ```
 

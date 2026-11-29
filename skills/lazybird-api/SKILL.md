@@ -20,7 +20,7 @@ Pick the way in by what the user wants:
 - **Speech or video in their code** (an app, script or backend): write calls to the REST API with an API key that the app loads from its own config or secret store.
 - **One voice, one short script** → `generate_speech` / `POST /generate-speech`. **Several voices, a long script, a video, subtitles or a share link** → a project (`create_project` / `POST /projects`).
 
-Never read a Lazybird API key from the user's environment or files to send requests yourself.
+To make audio or video for the user yourself, use the MCP tools. API keys belong in the code you write for an app, which takes the key from that app's own config.
 
 ## Audio with the MCP tools
 
@@ -110,17 +110,16 @@ curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
 `GET /voices` is public; with a key it also returns the key owner's voices. It returns `{ myVoices, library, totals }`: those voices (plus the clones teammates shared with their team) and the public library (the owner's published voices included), each up to `limit` (default and max 100). Both lists follow `sort` exactly, ties by `id`; voices starred in the Studio carry `"favorite": true` but keep their place.
 
 ```bash
-API=https://api.lazybird.app/v2
 # English (UK) male voices
-curl -sS "$API/voices?language=en-GB&gender=male" | jq -r '.library[] | [.id,.displayName] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?language=en-GB&gender=male"
 # Every English locale, female
-curl -sS "$API/voices?language=en&gender=female" | jq -r '.library[] | [.id,.displayName,.language] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?language=en&gender=female"
 # Character voices
-curl -sS "$API/voices?labels=Character" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?labels=Character"
 # Search names, descriptions and labels
-curl -sS "$API/voices?q=narrator" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
-# Voices with speaking styles (on one page)
-curl -sS "$API/voices?language=en-US" | jq -r '.library[] | select((.styleList//[])|length>0) | [.id,(.styleList|join(","))] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
+# Voices with speaking styles: those with a non-empty styleList
+curl -sS "https://api.lazybird.app/v2/voices?language=en-US"
 ```
 
 Filters: `q` (search words, all must match), `language` (a locale like `ja-JP`, or `ja` for all its locales), `gender`, `labels` (comma-separated, all must match), `sort` (`recommended` default, `trending` for most uses in the last 7 days, `usage`, `recent`, `name`). To page, add `section=library` (or `myVoices`) and pass each response's `nextCursor` back as `cursor` with the same filters and sort; the last page has none. A malformed cursor, one from another sort, or one whose voice was removed is a `400`: start again from the first page.
