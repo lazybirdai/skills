@@ -60,6 +60,10 @@ Only clone a voice that is yours, or whose speaker agreed to it. The skill asks 
 - OpenAPI 3.1 spec: https://www.lazybird.app/openapi.json
 - Agent docs (llms.txt): https://api.lazybird.app/llms.txt
 
+## Maintaining
+
+`skills/lazybird-api` is copied from `.agents/skills/lazybird-api` in the main Lazybird repository: edit it there first. Keep `version`, `description` and `keywords` the same in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.codex-plugin/plugin.json` and `.cursor-plugin/plugin.json`, and run `claude plugin validate .` before publishing. Plugin directory scans read code examples as shell commands, so examples use the `YOUR_API_KEY` placeholder and no shell variables.
+
 ## License
 
 MIT

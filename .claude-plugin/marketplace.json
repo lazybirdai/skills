@@ -12,7 +12,7 @@
       "name": "lazybird",
       "source": "./",
       "description": "Speech, voiceovers and video for AI agents: turn text or SSML into natural speech, build multi-voice voiceovers and videos with stock footage, music and on-screen text, export MP4, MP3 and SRT subtitles, share by link, clone a voice from a sample, or design one from a description. Lazybird API.",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "homepage": "https://www.lazybird.app",
       "repository": "https://github.com/lazybirdai/skills",
       "license": "MIT",

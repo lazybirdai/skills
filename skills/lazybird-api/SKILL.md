@@ -4,7 +4,7 @@ description: Make speech, voiceovers and videos with Lazybird (MCP tools and the
 license: MIT
 metadata:
   author: Lazybird
-  version: "2.0.0"
+  version: "2.0.1"
   homepage: https://www.lazybird.app
   source: https://github.com/lazybirdai/skills
   documentation: https://www.lazybird.app/docs/api-reference
