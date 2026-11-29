@@ -100,7 +100,7 @@ curl -sS -X POST "https://api.lazybird.app/v2/checkout" \
   -d '{"creditsUsd":10}'
 ```
 
-- Extra credits need a plan. Price per 1M credits: $20 on Creator, $5 on Pro or Max. Pay any whole-dollar amount from $10 to $1,000.
+- Extra credits need a plan. Price per 1M credits: 20 USD on Creator, 5 USD on Pro or Max. Pay any whole number of US dollars from 10 to 1,000.
 - Pay-as-you-go credits without a plan are for personal use; plans include commercial rights.
 - Give the URL to the user to pay in a browser. The plan applies as soon as payment completes, and the same key keeps working.
 - Pricing: https://www.lazybird.app/pricing
@@ -129,11 +129,10 @@ GET /voices
 | `cursor` | The previous page's `nextCursor`, together with `section` |
 
 ```bash
-API=https://api.lazybird.app/v2
-curl -sS "$API/voices?language=en-US&gender=female" | jq -r '.library[] | [.id,.displayName,(.styleList//[]|join(","))] | @tsv'
-curl -sS "$API/voices?labels=Character" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
-curl -sS "$API/voices?q=narrator" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
-curl -sS "$API/voices?section=myVoices" -H "X-API-Key: YOUR_API_KEY" | jq -r '.myVoices[] | [.id,.displayName] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?language=en-US&gender=female"
+curl -sS "https://api.lazybird.app/v2/voices?labels=Character"
+curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
+curl -sS "https://api.lazybird.app/v2/voices?section=myVoices" -H "X-API-Key: YOUR_API_KEY"
 ```
 
 Order: both sections follow `sort` exactly, and voices that tie are ordered by `id`, so the order stays the same from page to page. Voices the caller starred in the Studio carry `"favorite": true` but keep their place.
@@ -163,7 +162,7 @@ Every voice, cloned voices included, can speak every supported language through 
 
 | Field | Notes |
 |---|---|
-| `id` | Pass as `voiceId`. Treat it as opaque: copy it from `GET /voices`, never build it from a name. Voices cloned before the unified voice list also accept their legacy `pv:` id. |
+| `id` | Use it as `voiceId`. Treat it as opaque: copy it from `GET /voices`, never build it from a name. Voices cloned before the unified voice list also accept their legacy `pv:` id. |
 | `displayName`, `description` | Name, plus the character, show or use case for community voices |
 | `language` | Primary BCP-47 locale, e.g. `en-US`, `ja-JP` |
 | `detectedLanguage` | Language heard in the voice's sample, as a bare code such as `vi`. `language` wins when both are set. |
@@ -299,7 +298,7 @@ async function lazybirdTts(apiKey, text, voiceId, outPath, settings) {
     body: JSON.stringify({ voiceId, text, settings }),
     signal: AbortSignal.timeout(300_000),
   });
-  if (!res.ok) throw new Error(`Lazybird ${res.status}: ${(await res.json()).error}`);
+  if (!res.ok) throw new Error("Lazybird " + res.status + ": " + (await res.json()).error);
   await writeFile(outPath, Buffer.from(await res.arrayBuffer()));
 }
 
@@ -447,13 +446,13 @@ The flow: `POST /projects` → `PATCH /projects/{projectId}` with changes → `P
 
 ```http
 POST /projects                          {"name": "Product launch ad"}   → 201 { project }
-GET /projects?q=&limit=&cursor=          → { projects, total, nextCursor? }
+GET /projects   (query: q, limit, cursor)   → { projects, total, nextCursor? }
 GET /projects/{projectId}                → the whole project
 POST /projects/{projectId}/duplicate     {"name"?}                       → 201 { project }
 DELETE /projects/{projectId}
 ```
 
-- A project summary has `id`, `name`, `kind` (`audio`, or `video` once it has a picture), `voiceIds`, `firstLine`, `version`, `thumbnailUrl`, `projectUrl`, `createdAt`, `updatedAt`. `limit` is 1–100 (default 20); pass `nextCursor` back as `cursor`.
+- A project summary has `id`, `name`, `kind` (`audio`, or `video` once it has a picture), `voiceIds`, `firstLine`, `version`, `thumbnailUrl`, `projectUrl`, `createdAt`, `updatedAt`. `limit` is 1–100 (default 20). Send `nextCursor` back as `cursor` for the next page.
 - A new project has one empty voiceover block.
 - `GET /projects/{projectId}` returns the voiceover in order (each block's `id`, `start`, `duration`, voice, settings, pauses, `text` and `speech` state), the voices it uses, the canvas, tracks, timeline blocks (elements, video, images, audio), animations, styles, variables and uploads. `speech` is `has speech`, `speech being made`, `needs speech`, `speech failed` or `empty`. When speech stopped because the account ran out of credits, the read has `outOfCredits` with a `message` and an `upgradeUrl`.
 
@@ -497,12 +496,12 @@ POST /projects/{projectId}/speech   {"blockIds"?: [...], "regenerate"?: true}   
 
 Makes speech for every block that needs it, or only `blockIds`; `regenerate: true` also redoes blocks that have speech. Poll `GET /projects/{projectId}` every few seconds until no block is `speech being made`. Then each block has its `start` and `duration`: time the picture to them.
 
-### Render (export)
+### Render an export
 
 ```http
-POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 { export }
-GET /projects/{projectId}/exports                                         → { exports }
-GET /projects/{projectId}/exports/{exportId}                              → { export }
+POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 {"export": {...}}
+GET /projects/{projectId}/exports                                         → {"exports": [...]}
+GET /projects/{projectId}/exports/{exportId}                              → {"export": {...}}
 ```
 
 | `type` | `format` | Options |
@@ -529,7 +528,7 @@ GET /projects/{projectId}/uploads                                               
 
 ```bash
 # uploadFields → one -F per field, in order; the file goes last
-curl -X POST "$UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..." \
+curl -X POST "UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..." \
   -F "X-Amz-Signature=..." ... -F "file=@clip.mp4"
 ```
 
@@ -539,9 +538,9 @@ curl -X POST "$UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=.
 ### Stock media and music
 
 ```http
-GET /stock/images?q=&page=      → { results }
-GET /stock/videos?q=&page=      → { results }
-GET /music?q=&instrumental=&minDuration=&maxDuration=&page=&limit=   → { tracks }
+GET /stock/images   (query: q, page)   → { results }
+GET /stock/videos   (query: q, page)   → { results }
+GET /music   (query: q, instrumental, minDuration, maxDuration, page, limit)   → { tracks }
 ```
 
 - Each stock result has its preview and a `block` ready for `add_block`: give it a `startTime` (and a `duration`). Its URL can be used directly, or copied into the project with `from-url`.

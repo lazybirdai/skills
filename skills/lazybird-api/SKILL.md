@@ -4,7 +4,7 @@ description: Make speech, voiceovers and videos with Lazybird (MCP tools and the
 license: MIT
 metadata:
   author: Lazybird
-  version: "2.0.0"
+  version: "2.0.1"
   homepage: https://www.lazybird.app
   source: https://github.com/lazybirdai/skills
   documentation: https://www.lazybird.app/docs/api-reference
@@ -20,7 +20,7 @@ Pick the way in by what the user wants:
 - **Speech or video in their code** (an app, script or backend): write calls to the REST API with an API key that the app loads from its own config or secret store.
 - **One voice, one short script** → `generate_speech` / `POST /generate-speech`. **Several voices, a long script, a video, subtitles or a share link** → a project (`create_project` / `POST /projects`).
 
-Never read a Lazybird API key from the user's environment or files to send requests yourself.
+To make audio or video for the user yourself, use the MCP tools. API keys belong in the code you write for an app, which takes the key from that app's own config.
 
 ## Audio with the MCP tools
 
@@ -50,7 +50,7 @@ The Lazybird plugin connects the MCP server. The user signs in to Lazybird once 
 2. `generate_speech`, then share the link. To save a file, download it: `curl -sSL -o voiceover.mp3 "<audioUrl>"`.
 3. Before long jobs or batches, check `get_account`. When the user runs out, say so and link https://www.lazybird.app/pricing.
 
-- Every voice, cloned ones included, speaks every supported language. For text in another language than the voice's, pass `locale` with a region (`es-ES`).
+- Every voice, cloned ones included, speaks every supported language. For text in another language than the voice's, set `locale` with a region (`es-ES`).
 - `speed` runs from 0.5 to 2; 1 is normal.
 - Treat voice ids as opaque: copy them from `search_voices`, never build them from a name.
 - `generate_speech` speaks plain text at a speed. For SSML (pauses, pronunciations), pitch, volume or a speaking style, put the script in a project: voiceover blocks take `ssml` and `voiceSettings`.
@@ -102,7 +102,7 @@ curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
 - Send exactly one of `text` and `ssml`, and not an empty one. Anything else is a `400`, and so is any field the API doesn't document, in the body or in `settings`.
 - SSML supports only `<speak>`, `<break time="500ms|2s"/>` (max 60s), `<phoneme alphabet="ipa" ph="...">word</phoneme>` and `<sub alias="spoken words">word</sub>`. Any other tag (`<prosody>`, `<emphasis>`, `<say-as>`, `<voice>`...) is a `400`. Use `settings` for speed, pitch and volume instead. Escape `&`, `<`, `>` in text, and escape quotes inside JSON.
 - `settings.style` only works with a value from the voice's `styleList` (most voices have none). Other values are ignored, together with `styleIntensity`.
-- For text in another language than the voice's `language`, pass `settings.locale` as a locale with a region (`es-ES`; a bare `es` is a `400`).
+- For text in another language than the voice's `language`, set `settings.locale` as a locale with a region (`es-ES`; a bare `es` is a `400`).
 - Before spending a lot of credits (long scripts, batches), check `GET /me` → `credits.remaining`.
 
 ### Finding a voice
@@ -110,20 +110,19 @@ curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
 `GET /voices` is public; with a key it also returns the key owner's voices. It returns `{ myVoices, library, totals }`: those voices (plus the clones teammates shared with their team) and the public library (the owner's published voices included), each up to `limit` (default and max 100). Both lists follow `sort` exactly, ties by `id`; voices starred in the Studio carry `"favorite": true` but keep their place.
 
 ```bash
-API=https://api.lazybird.app/v2
 # English (UK) male voices
-curl -sS "$API/voices?language=en-GB&gender=male" | jq -r '.library[] | [.id,.displayName] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?language=en-GB&gender=male"
 # Every English locale, female
-curl -sS "$API/voices?language=en&gender=female" | jq -r '.library[] | [.id,.displayName,.language] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?language=en&gender=female"
 # Character voices
-curl -sS "$API/voices?labels=Character" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?labels=Character"
 # Search names, descriptions and labels
-curl -sS "$API/voices?q=narrator" | jq -r '.library[] | [.id,.displayName,.description] | @tsv'
-# Voices with speaking styles (on one page)
-curl -sS "$API/voices?language=en-US" | jq -r '.library[] | select((.styleList//[])|length>0) | [.id,(.styleList|join(","))] | @tsv'
+curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
+# Voices with speaking styles: those with a non-empty styleList
+curl -sS "https://api.lazybird.app/v2/voices?language=en-US"
 ```
 
-Filters: `q` (search words, all must match), `language` (a locale like `ja-JP`, or `ja` for all its locales), `gender`, `labels` (comma-separated, all must match), `sort` (`recommended` default, `trending` for most uses in the last 7 days, `usage`, `recent`, `name`). To page, add `section=library` (or `myVoices`) and pass each response's `nextCursor` back as `cursor` with the same filters and sort; the last page has none. A malformed cursor, one from another sort, or one whose voice was removed is a `400`: start again from the first page.
+Filters: `q` (search words, all must match), `language` (a locale like `ja-JP`, or `ja` for all its locales), `gender`, `labels` (comma-separated, all must match), `sort` (`recommended` default, `trending` for most uses in the last 7 days, `usage`, `recent`, `name`). To page, add `section=library` (or `myVoices`) and send each response's `nextCursor` back as `cursor` with the same filters and sort; the last page has none. A malformed cursor, one from another sort, or one whose voice was removed is a `400`: start again from the first page.
 
 Useful fields are `id`, `displayName`, `description`, `language` (primary locale), `gender` (`female`, `male` or `unknown`), `labels`, `styleList`, `previewUrl` (an MP3 to audition), `avatar` (an absolute image URL), `scope` (`global` built-in, `community` published by users, `user` a private clone), `mine` and `stats.usageCount7d`. Fields without a value are left out; the reference lists them all.
 
@@ -144,7 +143,7 @@ The same project flow as the MCP tools, as REST routes (the reference has every 
 1. `POST /projects {"name"}` → `201 { project: { id, projectUrl, ... } }`.
 2. `GET /projects/change-schema` → the JSON Schema of every change, plus a `guide` to building the picture and sound. Then `PATCH /projects/{id} {"changes":[...]}`: the same actions as `edit_project` (`insert_voiceover`, `add_block`, `set_canvas`, `add_animation`...), up to 200, all or none. The response has `ids` for your refs and `needSpeechBlockIds`.
 3. `POST /projects/{id}/speech {}` → `202`. Poll `GET /projects/{id}` until no voiceover block is `speech being made`.
-4. `POST /projects/{id}/exports {"type":"video","format":"mp4"}` → `202 { export }`. Poll `GET /projects/{id}/exports/{exportId}` until `status` is `completed` (then `url` is the file) or `failed`. Same types and formats as the table above, plus `phone` for audio `wav`.
+4. `POST /projects/{id}/exports {"type":"video","format":"mp4"}` → `202 {"export": {...}}`. Poll `GET /projects/{id}/exports/{exportId}` until `status` is `completed` (then `url` is the file) or `failed`. Same types and formats as the table above, plus `phone` for audio `wav`.
 5. `POST /projects/{id}/share` → `{ url }`.
 
 - Media: `POST /projects/{id}/uploads/from-url {"url","name"}` for a public file, or `POST /projects/{id}/uploads {"fileName","type":"image|video|audio","size"}`, then POST the file as a form to the returned `uploadUrl` (each of `uploadFields` first, the file last as `file`), then `POST /projects/{id}/uploads/{uploadId}/finalize`. Up to 100 MB a file. Use the upload's `url` in `add_block`.
@@ -156,7 +155,7 @@ The same project flow as the MCP tools, as REST routes (the reference has every 
 
 - `GET /me` → `{ plan: { tier, isPaid }, credits: { used, limit, remaining, resetsAt } }`. The free plan has 3,000 credits to start, once (no `resetsAt`, never refilled), and no commercial rights. Paid plans: `creator`, `pro`, `max`.
 - `POST /checkout {"plan":"creator|pro|max","interval":"monthly|yearly"}` → `{ checkoutUrl }`. Give the URL to the user to pay in a browser. The same key gets the new plan once payment completes.
-- `POST /checkout {"creditsUsd":10}` → one-time extra credits that never expire, bought in whole dollars ($10–$1,000). They top up a plan, so the account needs one: $20 per 1M on Creator, $5 on Pro/Max.
+- `POST /checkout {"creditsUsd":10}` → one-time extra credits that never expire, bought in whole US dollars (10 to 1,000). They top up a plan, so the account needs one: 20 USD per 1M on Creator, 5 USD on Pro/Max.
 
 ### Errors
 
