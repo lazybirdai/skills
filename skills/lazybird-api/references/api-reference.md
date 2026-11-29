@@ -446,7 +446,7 @@ The flow: `POST /projects` → `PATCH /projects/{projectId}` with changes → `P
 
 ```http
 POST /projects                          {"name": "Product launch ad"}   → 201 { project }
-GET /projects?q=&limit=&cursor=          → { projects, total, nextCursor? }
+GET /projects   (query: q, limit, cursor)   → { projects, total, nextCursor? }
 GET /projects/{projectId}                → the whole project
 POST /projects/{projectId}/duplicate     {"name"?}                       → 201 { project }
 DELETE /projects/{projectId}
@@ -538,9 +538,9 @@ curl -X POST "UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..
 ### Stock media and music
 
 ```http
-GET /stock/images?q=&page=      → { results }
-GET /stock/videos?q=&page=      → { results }
-GET /music?q=&instrumental=&minDuration=&maxDuration=&page=&limit=   → { tracks }
+GET /stock/images   (query: q, page)   → { results }
+GET /stock/videos   (query: q, page)   → { results }
+GET /music   (query: q, instrumental, minDuration, maxDuration, page, limit)   → { tracks }
 ```
 
 - Each stock result has its preview and a `block` ready for `add_block`: give it a `startTime` (and a `duration`). Its URL can be used directly, or copied into the project with `from-url`.
