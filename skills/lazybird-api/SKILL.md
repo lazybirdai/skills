@@ -4,7 +4,7 @@ description: Make speech, voiceovers and videos with Lazybird (MCP tools and the
 license: MIT
 metadata:
   author: Lazybird
-  version: "2.1.0"
+  version: "2.2.0"
   homepage: https://www.lazybird.app
   source: https://github.com/lazybirdai/skills
   documentation: https://www.lazybird.app/docs/api-reference
@@ -72,7 +72,7 @@ A project is a voiceover script (blocks, each with its own voice if wanted) on a
 
 1. `create_project`, then `edit_project` with `insert_voiceover` changes: `{"action":"insert_voiceover","ref":"a1","text":"...","voiceId":"..."}`. Give a new item a `ref`; later changes in the same call use it as its id (`"after":"a1"`). Each voice in a dialogue is its own block. A pause is `{"action":"insert_voiceover","after":"a1","pause":0.5}`.
 2. `generate_project_speech`, then `read_project` until no block is `speech being made`. Every block is then `has speech` (or `empty`, `needs speech`, `speech failed`). Now each block has its `start` and `duration`: time the visuals to them.
-3. For a video: `read_video_guide`, set the canvas (`set_canvas`, e.g. 1080×1920 for a vertical ad), then `add_block` the pictures (`search_stock_media` results, or `add_project_file` uploads), on-screen text and a music bed (`search_music`, kept well under the voice). Read `read_project` again to check the result. What no library has, make with `start_media_job`: an `image` background or title card, a `video` shot, an `avatar` presenter (made first with `create_avatar`), a `music` jingle with words. Each answers with a queued job; `get_jobs` has the file minutes later, and `add_block` places it like any other.
+3. For a video, build the picture and sound on that timeline: see "Building a video" below.
 4. `export_project`, then `get_exports` until the export is `completed` (or `failed`), and share its `url`. Export a transcript as `srt` or `vtt` for subtitles. `share_project` gives a link to the finished project.
 
 | `type` | `format` | Notes |
@@ -86,6 +86,106 @@ A project is a voiceover script (blocks, each with its own voice if wanted) on a
 - Each day includes 5 min of video export (Free) or 20 min (paid); past that, 1 video credit per 10 s of video, refunded if the export fails. Custom scripts (`set_script`) run only in the export and are free unless they run far past normal render work; see the reference.
 - Speech uses the user's characters. When they run out, `read_project` has `outOfCredits` with an `upgradeUrl`: tell the user and give them the link.
 - Changes the user made in the Studio show up in `read_project`: read before editing.
+
+## Building a video
+
+A video is the project's timeline, rendered frame by frame. The voiceover track holds the script's blocks. Everything else is a block on a track, changed with `edit_project` (REST: `PATCH /projects/{id}`, same changes): element blocks (text, shapes, SVG), video and image blocks, and audio blocks. Animations, styles, fonts and variables belong to the whole project. This section covers what every video needs. For keyframes, motion paths, line drawing and morphing, styles, fonts, variables, custom scripts and motion craft, use the **lazybird-video** skill; `read_video_guide` (REST: `GET /projects/change-schema` → `guide`) is the full shape of every change, served live.
+
+### Work loop
+
+1. `read_project`: the canvas, tracks and every block with its id; the voiceover blocks with `start`, `duration` and text; animations, styles, variables; `uploads`, the files in the project's storage. Read it again before each later change: the user may have edited in the Studio.
+2. Script and speech first (`generate_project_speech`), then read again and time the picture to the voiceover: each title lands on the block that says it.
+3. Make the whole change in one `edit_project` call. Changes apply in order, all or none; a change that would leave the video unplayable is refused with the reason. Give each new item a `ref`; later changes in the call use it wherever an id goes (an animation's `target`), and a new element's children are named by their `id`. The result maps refs to ids.
+4. Check the result. There is no frame preview over MCP or REST: read the project back for overlaps and timing, then `share_project` gives a live preview the user can watch, and an export (`export_project`) is the finished picture. Look for text that overflows or is too small, elements off the canvas, empty frames.
+5. Build what was asked. Leave the canvas size, voiceover and existing blocks alone unless asked.
+
+### Canvas and media
+
+- `{"action": "set_canvas", "canvas": {"width": 1080, "height": 1920}}`, with only the fields that change: `width`/`height` even, 16–4096 (1080×1920 vertical, 1920×1080 landscape, 1080×1080 square); `fps` 24, 25, 30 or 60; `background` `#rrggbb`.
+- Media must be in the project's storage or come from the stock libraries; any other URL is refused. Photos and clips: `search_stock_media {kind, q}`, each result with its ready `block` (add a `startTime`). Music: `search_music`, its `cdnUrl` as it is. The user's own files: `list_assets`, or `add_project_file` for a Lazybird or stock link. REST: `GET /stock/images|videos`, `GET /music`, and the upload routes under "Projects and video" for any file.
+- What no library has, `start_media_job` makes: an `image` background or title card, a `video` shot, an `avatar` presenter (made first with `create_avatar`), a `music` jingle. A job takes minutes: build the rest meanwhile, then place its file once `get_jobs` shows it landed. Don't poll in a loop.
+- Use PNG images for overlays with see-through areas.
+
+### Blocks
+
+Every block has `type`, `startTime` and `duration` (seconds; it shows over `[startTime, startTime + duration)`), and optionally `name` and `trackId` (left out, it goes to the first free track of its type; blocks that overlap in time are on separate tracks). Blocks on the picture (element, video, image) also take:
+
+| Field | What it does |
+|---|---|
+| `transform` | `{x, y, scale, rotation, opacity}`: placement about the block's centre, in canvas pixels and degrees, opacity 0–1 |
+| `z` | Stacking order, 0 by default; at equal `z`, later blocks paint on top |
+| `effects` | `[{"type":"fadeIn","duration":0.4},{"type":"fadeOut","duration":0.3}]`: fades picture and sound |
+| `transition` | `{type: crossfade\|slide\|wipe\|zoom, duration, direction?}`: how it enters from the block ending exactly at its start **on the same track** (give it that block's `trackId`) |
+
+`update_block` replaces each field given as a whole (send the whole `style` to change one property); `null` removes a field.
+
+**Text and shapes** are `element` blocks, HTML-like with CSS in kebab-case:
+
+```json
+{"action": "add_block", "ref": "title", "block": {
+  "type": "element", "tag": "div", "startTime": 1.2, "duration": 3.4,
+  "style": {"left": "90px", "top": "720px", "width": "900px",
+            "display": "flex", "flex-direction": "column", "gap": "16px"},
+  "children": [
+    {"id": "headline", "tag": "h1", "text": "Fresh roast, every morning",
+     "style": {"margin": "0", "font-size": "110px", "font-weight": "800", "color": "#fff8ee"}},
+    {"id": "sub", "tag": "p", "text": "Open 7am, Main St",
+     "style": {"margin": "0", "font-size": "48px", "color": "#e8c9a0"}}
+  ]}}
+```
+
+- `style.left`, `top`, `width`, `height` place it in pixels from the canvas's top left; the rest of `style` is its look.
+- A block or child holds `text` or `children` (up to 100 per level), never both; with neither it is a shape.
+- Never put `transform`, `opacity` or `z-index` in a block's `style`: use its `transform` and `z` (children may use them).
+- Tags: div, span, p, h1–h6, strong, em, b, i, u, br, img, and SVG (svg, g, path, circle, rect, ellipse, line, polyline, polygon). CSS values are plain: no `url()`, `;`, `{}`, `<>` or `@`.
+- Text is in DM Sans, every weight and italic, which draws Latin script only; the lazybird-video skill covers other fonts.
+
+**Video and image** (an image is `"type": "video"` too):
+
+```json
+{"action": "add_block", "ref": "broll", "block": {
+  "type": "video", "cdnUrl": "<an upload or stock URL>", "startTime": 4, "duration": 3,
+  "mediaStart": 2, "fit": "cover", "settings": {"isMuted": true}}}
+```
+
+`fit` is `contain` (default) or `cover`; `crop` cuts fractions off each side (`{"left": 0.1}`); an image needs a `duration`, a clip without one runs to its end; `settings` has `volume`, `speed` (0.1–10), `isMuted`; `mediaStart` is the source second it starts from. Picture-in-picture top right: `transform {"x": 520, "y": -280, "scale": 0.35}` with `z` 1.
+
+**Music and sound** are `audio` blocks:
+
+```json
+{"action": "add_block", "block": {
+  "type": "audio", "cdnUrl": "<a search_music cdnUrl>", "startTime": 0, "mediaStart": 12,
+  "intrinsicDuration": 141, "duration": 30, "settings": {"volume": 0.25},
+  "effects": [{"type": "fadeIn", "duration": 1}, {"type": "fadeOut", "duration": 2}]}}
+```
+
+`intrinsicDuration` is the track's length, `duration` how long it plays. Keep music well under the voice, start it on a strong bar, and fade it out under the last frame.
+
+### Animations
+
+Animations are GSAP tweens on the timeline, each targeting a block or an element's child by id:
+
+```json
+{"action": "add_animation", "animation": {
+  "target": "headline", "parts": "words", "method": "fromTo",
+  "position": 0.1, "duration": 0.5, "ease": "expo.out",
+  "fromProps": {"opacity": 0, "y": 40, "filter": "blur(8px)"},
+  "props": {"opacity": 1, "y": 0, "filter": "blur(0px)"},
+  "extras": {"stagger": {"each": 0.08}}}}
+```
+
+- `position` is seconds from the start of the target's **block**, not of the video.
+- `method`: `fromTo` (states both ends; the default choice), `to`, `from`, `set`.
+- Common `props`: x, y, scale, rotation, opacity, color, backgroundColor, filter, clipPath. Eases: `expo.out`/`power4.out` for arrivals, `power2.inOut` for camera moves, `power3.in` for exits, `none` for constant speed.
+- `parts` (`words`, `chars`, `children`) with `extras.stagger {each}` runs it over the target's text in turn; the target must be the element holding the text.
+- Rules: land every end state before the block ends; fade a block with `opacity` (never `visibility`/`autoAlpha` on a block), and with either `effects` or tweens, not both; two tweens on one property of one target never overlap in time. Deleting a block deletes its animations.
+
+### Timing and look
+
+- The voice is the clock: a visual lands on the word that says it. Moves take 0.3–0.6 s; exits are shorter than entrances; the next element starts when the previous is 30–50% done.
+- A line to read holds about 0.5 s plus 0.3 s a word, the last at least 2 s. Shots average 1.8–3 s with motion inside them.
+- Titles are 4–9% of the frame height, one or two lines, and dead still once landed. Vary entrances: the same fade-and-slide-up on every title looks generated.
+- Keep content in the central 90% of the frame and key text in the central 80%. Take the palette from the brand or the subject, not a default.
 
 ## Text-to-speech in code (REST API)
 
