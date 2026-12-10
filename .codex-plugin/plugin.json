@@ -2,7 +2,7 @@
   "name": "lazybird",
   "displayName": "Lazybird",
   "description": "Speech, voiceovers and video for AI agents: turn text or SSML into natural speech, build multi-voice voiceovers and videos with stock footage, music and on-screen text, export MP4, MP3 and SRT subtitles, share by link, clone a voice from a sample, design one from a description, make AI video clips, talking-head clips, images and songs, or transcribe audio. Lazybird API.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "skills": "./skills/",
   "author": {
     "name": "Lazybird",
