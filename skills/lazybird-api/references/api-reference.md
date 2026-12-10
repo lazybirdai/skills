@@ -1,11 +1,11 @@
 # Lazybird API Reference
 
-The Lazybird API turns text or SSML into MP3 speech, and builds voiceover and video projects that it renders to video, audio and subtitle files. It also clones voices from audio samples, designs voices from text descriptions, and manages and publishes your voices.
+The Lazybird API turns text or SSML into MP3 speech, and builds voiceover and video projects that it renders to video, audio and subtitle files. It also clones voices from audio samples, designs voices from text descriptions, and manages and publishes your voices. Its job routes run everything else its GPUs make: video clips, talking-head clips, stills, songs, transcripts and word timings.
 
 - Base URL: `https://api.lazybird.app/v2` (`/v1` is frozen for existing integrations: it keeps the older voice object, one unpaged list of the first 1,000 library voices and the deprecated `/personal-voices` endpoints. Use `/v2` in new code.)
 - OpenAPI 3.1 spec: https://www.lazybird.app/openapi.json
 - Human docs: https://www.lazybird.app/docs/api-reference
-- Usage draws from the same monthly credits as Lazybird Studio: one credit per character of input text.
+- Usage draws from the same monthly credits as Lazybird Studio: one credit per character of input text. The renders are paid out of video credits, a balance of their own (one credit is one second of an `avatar` clip at 720p); a song is paid out of the character credits, at 20 a second.
 
 ## Contents
 
@@ -21,6 +21,7 @@ The Lazybird API turns text or SSML into MP3 speech, and builds voiceover and vi
 - [Design a voice](#design-a-voice)
 - [Edit, publish, preview and delete a voice](#edit-publish-preview-and-delete-a-voice)
 - [Projects and video](#projects-and-video)
+- [Jobs: clips, stills, songs and readings](#jobs-clips-stills-songs-and-readings)
 - [Errors](#errors)
 
 ## Authentication
@@ -59,6 +60,7 @@ curl -sS -X POST "https://api.lazybird.app/v2/auth/verify-code" \
 
 - Returns `{ "apiKey", "userId", "email", "isNewAccount" }`. A new account starts on the free plan.
 - Codes expire after 10 minutes and work once. Five wrong attempts cancel the code.
+- One account per inbox: `you+tag@example.com` is the same inbox as `you@example.com`. When that inbox already has an account under another address, you get `409 { "error", "email" }`, where `email` is the address the account is under. Request a code for that address and use it instead.
 - Each verification creates a new key, and existing keys keep working.
 - Give the key to the user to store in their app's config or secret store. Don't write it into code.
 - `keyName` is optional, up to 100 characters.
@@ -74,13 +76,20 @@ curl -sS "https://api.lazybird.app/v2/me" -H "X-API-Key: YOUR_API_KEY"
   "userId": "abc",
   "email": "you@example.com",
   "plan": { "tier": "free", "name": "Free", "isPaid": false },
-  "credits": { "used": 1200, "limit": 3000, "extraCredits": 0, "remaining": 1800 }
+  "credits": { "used": 1200, "limit": 3000, "extraCredits": 0, "remaining": 1800 },
+  "videoCredits": {
+    "priority": { "used": 0, "limit": 0, "remaining": 0, "resetsAt": "2026-12-01T00:00:00.000Z" },
+    "offpeak": { "used": 12, "limit": 30, "remaining": 18 }
+  },
+  "voiceCreations": { "used": 2, "limit": 3, "remaining": 1, "resetsAt": "2026-11-04T00:00:00.000Z" }
 }
 ```
 
 - `tier` is `free`, `creator`, `pro`, `max`, or `legacy` for older plans.
 - The free plan has 3,000 credits to start, granted once at sign-up and never refilled (so `credits` has no `resetsAt`), and no commercial usage rights. Paid plans refill each month and include commercial rights.
 - 1 credit = 1 character. Monthly plan credits are used first, then purchased `extraCredits`, which never expire.
+- `videoCredits` pay for media jobs, one balance per pool: `priority` starts the job now, `offpeak` waits for an idle GPU. Check the pool you intend to submit to before a big run. Both reset at the start of the UTC month; a free account's `offpeak` is a one-time grant and reports no `resetsAt`.
+- `voiceCreations` is the voice clones left in the current 30-day window, absent when the plan doesn't limit them.
 
 Upgrade:
 
@@ -119,7 +128,7 @@ GET /voices
 
 | Parameter | Notes |
 |---|---|
-| `q` | Search words; a voice matches when each word appears in its name, description or labels |
+| `q` | Search words; a voice matches when each word appears in its name, description (in any language) or labels |
 | `language` | A locale such as `en-US`, or a language such as `en` for all of its locales. Matches the primary locale only. |
 | `gender` | `female` or `male` |
 | `labels` | Comma-separated; a voice must carry all of them |
@@ -162,8 +171,10 @@ Every voice, cloned voices included, can speak every supported language through 
 
 | Field | Notes |
 |---|---|
-| `id` | Use it as `voiceId`. Treat it as opaque: copy it from `GET /voices`, never build it from a name. Voices cloned before the unified voice list also accept their legacy `pv:` id. |
+| `id` | Pass as `voiceId`. Treat it as opaque: copy it from `GET /voices`, never build it from a name. Voices cloned before the unified voice list also accept their legacy `pv:` id. |
 | `displayName`, `description` | Name, plus the character, show or use case for community voices |
+| `descriptions` | `description` in other languages, keyed by language code, e.g. `{ "vi": "…", "ja": "…" }`. Use `description` for a language that isn't there. Present only on voices that have translations. |
+| `names` | `displayName` in other languages, keyed by language code, e.g. `{ "ja": "ずんだもん" }`. Use `displayName` for a language that isn't there. Present only on voices that have them. |
 | `language` | Primary BCP-47 locale, e.g. `en-US`, `ja-JP` |
 | `detectedLanguage` | Language heard in the voice's sample, as a bare code such as `vi`. `language` wins when both are set. |
 | `detectedLocale` | Accent heard in the voice's sample, such as `en-GB`, when it is clear |
@@ -207,6 +218,7 @@ Content-Type: application/json
 | `ssml` | string | One of | SSML document, see [SSML](#ssml) |
 | `settings` | object | No | See below |
 | `phone` | string | No | `pcm` or `mulaw`: an 8 kHz mono WAV for phone systems (voicemail, phone menus) instead of an MP3. `mulaw` is G.711 µ-law. |
+| `timestamps` | boolean | No | Time every word of the speech. On unless `false`; the words come back only with `Accept: application/json`. |
 
 Send exactly one of `text` and `ssml`, and not an empty one; anything else is a `400`. So is any field not listed here, in the body or in `settings`.
 
@@ -224,6 +236,22 @@ Settings (all optional):
 | `effect` | string | A sound effect on the finished speech: `robot`, `deep`, `monster`, `echo` (a large hall), `radio` (a walkie-talkie) or `phone` (a phone call). Leave it out for plain speech. |
 
 Success: `200`, `Content-Type: audio/mpeg`, body = MP3 bytes; with `phone`, `Content-Type: audio/wav` and WAV bytes. Failure: a JSON error (see [Errors](#errors)). Always check the status before writing the body to a `.mp3` file.
+
+Send `Accept: application/json` and the answer is a JSON body instead — the one way to get the word timings, since an audio file has nowhere to carry them:
+
+```json
+{
+  "audioUrl": "data:audio/mpeg;base64,SUQzBAAAAAA...",
+  "duration": 1.68,
+  "timestamps": [
+    { "text": "Hello", "start": 0.08, "end": 0.42 },
+    { "text": "from", "start": 0.42, "end": 0.66 },
+    { "text": "Lazybird.", "start": 0.66, "end": 1.44 }
+  ]
+}
+```
+
+`audioUrl` is the same audio as the file answer, as a `data:` URL; `duration` is its length in seconds, and `start` and `end` are seconds from the start of the audio.
 
 ```bash
 curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
@@ -326,7 +354,7 @@ ffmpeg -f concat -safe 0 -i list.txt -c copy narration.mp3
 POST /voices
 ```
 
-Creates a private cloned voice from a clean 10–30 second recording of one speaker, with no music or background noise.
+Creates a private cloned voice from a clean 10–30 second recording of one speaker, with no music or background noise. A sample shorter than 3 seconds is rejected.
 
 Only clone a voice that is the user's own, or whose speaker agreed to it (see the [Acceptable Use Policy](https://www.lazybird.app/acceptable-use)). Ask the user to confirm this before cloning a real person's voice, then send `rightsConfirmed: true`. It is recorded on the voice. Never clone a voice to impersonate someone or mislead listeners.
 
@@ -407,6 +435,23 @@ curl -sS -X PATCH "https://api.lazybird.app/v2/voices/abc123" \
 - Unknown fields are rejected with `400`.
 - Returns `{ "voice": { ... } }`. Edits to a published voice show up publicly right away.
 
+Replace the sample a voice is cloned from, keeping its id:
+
+```http
+PUT /voices/{voiceId}/sample
+```
+
+```bash
+curl -sS -X PUT "https://api.lazybird.app/v2/voices/abc123/sample" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -F "sample=@sample.wav" -F "rightsConfirmed=true"
+```
+
+- Send `sample` (multipart, MP3/WAV/OGG up to 20 MB) or JSON `{"sampleUrl":"https://..."}`, under the same rules as cloning: one speaker, 10–30 seconds, 3 seconds at the very least.
+- `rightsConfirmed` is required when the voice is published, because everyone using it hears the new sample.
+- The voice keeps its id, name, settings and page; speech made from then on uses the new sample, and the preview clip is cleared.
+- Counts as one voice creation against the monthly limit, but takes no extra slot. Returns `{ "voice": { ... } }`.
+
 Publish or unpublish:
 
 ```http
@@ -452,7 +497,7 @@ POST /projects/{projectId}/duplicate     {"name"?}                       → 201
 DELETE /projects/{projectId}
 ```
 
-- A project summary has `id`, `name`, `kind` (`audio`, or `video` once it has a picture), `voiceIds`, `firstLine`, `version`, `thumbnailUrl`, `projectUrl`, `createdAt`, `updatedAt`. `limit` is 1–100 (default 20). Send `nextCursor` back as `cursor` for the next page.
+- A project summary has `id`, `name`, `kind` (`audio`, or `video` once it has a picture), `voiceIds`, `firstLine`, `version`, `thumbnailUrl`, `projectUrl`, `createdAt`, `updatedAt`. `limit` is 1–100 (default 20); send `nextCursor` back as `cursor`.
 - A new project has one empty voiceover block.
 - `GET /projects/{projectId}` returns the voiceover in order (each block's `id`, `start`, `duration`, voice, settings, pauses, `text` and `speech` state), the voices it uses, the canvas, tracks, timeline blocks (elements, video, images, audio), animations, styles, variables and uploads. `speech` is `has speech`, `speech being made`, `needs speech`, `speech failed` or `empty`. When speech stopped because the account ran out of credits, the read has `outOfCredits` with a `message` and an `upgradeUrl`.
 
@@ -475,6 +520,7 @@ PATCH /projects/{projectId}     {"changes": [ ... ]}
 | `add_animation`, `update_animation`, `delete_animation` | Animations and transitions |
 | `set_canvas` | `width`, `height` (even, 16–4096), `fps` (24, 25, 30, 60), `background` |
 | `set_style`, `delete_style`, `set_font`, `delete_font`, `set_variable`, `delete_variable` | Style classes, uploaded fonts and editable variables |
+| `set_script`, `delete_script` | `script`: `{id, code}`, custom JavaScript with GSAP that only the video export runs (not the Studio preview); see the guide's "Custom scripts" |
 
 Give a new item a `ref`; later changes in the same request use the ref as its id. A two-voice dialogue:
 
@@ -496,11 +542,33 @@ POST /projects/{projectId}/speech   {"blockIds"?: [...], "regenerate"?: true}   
 
 Makes speech for every block that needs it, or only `blockIds`; `regenerate: true` also redoes blocks that have speech. Poll `GET /projects/{projectId}` every few seconds until no block is `speech being made`. Then each block has its `start` and `duration`: time the picture to them.
 
+### Speech as a file
+
+```http
+POST /projects/{projectId}/speech/file   {"blockIds": [...]}   → { url, expiresAt, seconds, blocks }
+```
+
+A link to the blocks' own speech as one mp3, for anything that wants a URL rather than bytes — a player, a lipsync service, a download. Name up to 50 blocks: they come out in the project's own order, with its silences between them, whatever order you list them in, and a block that still needs speech is made first, which spends the credits making it would have spent.
+
+```json
+{
+  "url": "https://api.lazybird.app/speech-files/v1/7f3c….mp3?token=…",
+  "expiresAt": "2026-12-18T09:12:44.000Z",
+  "seconds": 11.84,
+  "blocks": [
+    {"blockId": "intro", "start": 0, "duration": 4.32},
+    {"blockId": "offer", "start": 5.32, "duration": 6.52}
+  ]
+}
+```
+
+The link carries its own access, so whoever holds it fetches the file without an API key of their own, and it works with `Range` requests. It lasts 30 days, and every fetch gives the file another 30 — speech someone is still playing never goes away under them. `blocks` says where each block landed in the file, measured on the audio itself, so captions and cuts line up with what is said.
+
 ### Render an export
 
 ```http
 POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 {"export": {...}}
-GET /projects/{projectId}/exports                                         → {"exports": [...]}
+GET /projects/{projectId}/exports                                         → { exports }
 GET /projects/{projectId}/exports/{exportId}                              → {"export": {...}}
 ```
 
@@ -511,8 +579,10 @@ GET /projects/{projectId}/exports/{exportId}                              → {"
 | `transcript` | `txt`, `docx`, `srt`, `vtt` | `srt` and `vtt` are timed subtitles |
 
 - `allowMissingSpeech: true` exports even though some blocks have no speech (they are silent). Without it, every block needs speech, and a video needs a picture: otherwise the export is refused with a message saying what's missing.
-- An export has `id`, `projectId`, `type`, `format`, `resolution`, `phone`, `status`, `url`, `projectVersion`, `createdAt`, `updatedAt`. `status` is `exporting`, then `completed` (with `url`) or `failed`. Files are kept for 30 days, then `expired` without a `url`. `projectVersion` is the project `version` it rendered.
+- An export has `id`, `projectId`, `type`, `format`, `resolution`, `phone`, `status`, `url`, `projectVersion`, `createdAt`, `updatedAt`. `status` is `exporting`, then `completed` (with `url`) or `failed`. Files are kept for 90 days, then `expired` without a `url`. `projectVersion` is the project `version` it rendered.
 - Each account renders a few exports at a time and a limited length of output a day, counted in seconds of the rendered file, with video counted apart from audio; a transcript counts only toward exports at a time. Past either: `429` with `Retry-After` (also `retryAfterSeconds` in the body). Wait; don't retry in a loop.
+- Video export includes 5 min a day on Free and 20 min on paid plans; past that, 1 video credit per 10 s of video, taken at the start and refunded if the export fails. Short of credits: `422`, `code` `video_credits_limit`, with `upgradeUrl`. Audio and transcripts are free.
+- Custom scripts: exporting needs a verified email and at least 1 video credit. Each second of video may use 40 s of computing and 10 s of waiting (+1 min to start) for free; each second over costs 1 video credit. A render with no new frame for 30 s, or whose overrun reaches the credits left, is stopped; a render its scripts freeze or crash fails and pays for the time it used. The failed export says why in `error`.
 
 ### Upload media
 
@@ -532,8 +602,20 @@ curl -X POST "UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..
   -F "X-Amz-Signature=..." ... -F "file=@clip.mp4"
 ```
 
-- A file is up to 100 MB, and uploads share the plan's storage; on the free plan they are kept for 30 days.
-- An upload has `id`, `name`, `type`, `url`, `status`, `thumbnailUrl`, `duration` (video, audio), `size`. Use its `url` in `add_block`.
+- A file is up to 100 MB, and uploads share the plan's storage. On the free plan every asset, uploaded or made, is kept for 90 days.
+- An upload has `id`, `name`, `type`, `source` (`upload`), `url`, `status`, `projectId`, `thumbnailUrl`, `duration` (video, audio), `width` and `height` where known, `size`. Use its `url` in `add_block`.
+
+### Assets
+
+```http
+GET /assets?projectId=&type=&source=&q=&limit=&cursor=                                        → { assets, total, nextCursor? }
+```
+
+- Every file the account has, newest first, in one list: its uploads (`source: upload`), the clips, stills and songs its jobs made (`generated`), and its finished video and audio exports (`export`). Each is shaped like an upload, with its `source`.
+- `projectId` lists one project's own: its uploads and its exports. Made media belongs to the account, not a project.
+- `type` is `image`, `video` or `audio`, or several apart by commas (`image,audio`); `q` matches words in the name (a made clip's name is its prompt, an export's its project's name). `limit` is 1–100 (default 20); send `nextCursor` back as `cursor` for the next page.
+- `status` is `ready`, or `expired` once its file is gone: any of a Free plan's assets, or an export, after 90 days.
+- A finished job names its asset as `assetId`, and so does a finished video or audio export. A job made in the Studio for a project (the agent's, or a piece's take) also names it as `projectId`.
 
 ### Stock media and music
 
@@ -556,7 +638,121 @@ A link anyone can open to watch or listen, the same each time. It plays the late
 
 ### Team API keys
 
-A team API key calls only what its scopes allow: `projects:read`, `projects:write` and `exports` for projects, next to `speech`, `voices:read` and `voices:write`. Personal keys can call everything.
+A team API key calls only what its scopes allow: `projects:read`, `projects:write` and `exports` for projects, `jobs` for the job and avatar routes, next to `speech`, `voices:read` and `voices:write`. Personal keys can call everything.
+
+## Jobs: clips, avatars, stills, songs and readings
+
+Everything the GPU workers make besides speech is one resource. `kind` names the work, `input` is what that kind takes, and the job is answered the moment it is queued — a render is never waited on in a request.
+
+```http
+POST /jobs                                    {"kind", "input", "pool"?}   → 202 { job }
+GET /jobs   (query: kind, status, limit, cursor)   → { jobs, nextCursor? }
+GET /jobs/{jobId}                                                          → { job }
+DELETE /jobs/{jobId}                                                       → { job }   (cancels it)
+```
+
+### Kinds
+
+| `kind` | What it makes | `input` | Costs |
+|---|---|---|---|
+| `video` | A clip from the words, or from the picture they bring to life | `prompt`, `imageUrl`? (the frame it opens on; with none the words alone make it, on `width`+`height`'s shape, 16:9 otherwise), `seconds`? (up to 60, its pinned audio's length or 5 otherwise; a clip with `pinnedAudioUrl`, `speech`, `lastFrameUrl` or `pinnedFrames` runs at most 10), `lastFrameUrl`?, `pinnedAudioUrl`? or `speech`? (`{projectId, blockIds}`), `pinnedFrames`? (`[{imageUrl, seconds}]`), `sound`? (on unless turned off), `resolution`? (`480p`\|`720p`\|`1080p`), `model`? (`h3`\|`h3-lite`), `addons`? (`[{name: "motion"}]`, `[{name: "dance"}]`, `[{name: "realism"}]`, any of them together) | On `h3`: 1 video credit a second at `720p` and `1080p`, half at `480p`. On `h3-lite`: half of that |
+| `avatar` | One of your avatars speaking a clip | `avatarId` (from `/avatars`), what it says — `text` (+ `voiceId`?, the avatar's own voice otherwise; charged as speech), `audioUrl` or `speech` (`{projectId, blockIds}`), `firstFrame`? (`{stillId}`, one of the avatar's `stills`, `{imageUrl}`, a picture of the same person, or `{jobId}`, an earlier clip to carry on from), `instructions`? (≤50 `{instruction, seconds \| start+end, words?}`), `pinnedFrames`? (≤16 `{start, end, stillId \| imageUrl?, instruction?, words?}`, ≤10 s each, no overlaps), `resolution`? (`480p`\|`720p`\|`1080p`), `addons`? (`[{name: "realism"}]`, on by itself for a real photo's avatar when the clip has no `instructions` or `pinnedFrames`; `[]` turns it off) | 0.5 video credits a second at `480p`, 1 at `720p`, 2 at `1080p`, as long as what it says |
+| `avatar-setup` | An avatar, from a picture of the person (`POST /avatars` submits it) | `name`, `imageUrl` | 10 credits |
+| `image` | A still, from a prompt and any reference pictures | `prompt`, `imageUrls`? (up to 4, referred to as "image 1", "picture 2"), `width`+`height`?, `addons`? (`[{name: "realism"}]`) | 3 credits |
+| `music` | A song, from a style and lyrics, or an instrumental | `style`, `lyrics` (`[verse]`/`[chorus]` sections); `instrumental: true` for no vocals (`lyrics` optional: section tags alone, or none) | 10 voice credits a second delivered, up to 300 s |
+| `transcript` | Speech to text, with word timings | `audioUrl`, `language`?, `timestamps`? (words are timed unless `false`) | free |
+| `timings` | Word timings for text you already have | `audioUrl`, `text`, `language`? | free |
+| `faces` | The faces in a picture, with boxes | `imageUrl` | free |
+| `safety` | Whether a picture is safe to publish | `imageUrl` | free |
+| `language` | The languages a clip is spoken in, likeliest first | `audioUrl` | free |
+
+How a kind is rendered — the model, the steps, the quality setting — is Lazybird's to pick and to keep tuning, so `input` takes the fields above and nothing else: an unknown one is a `400`.
+
+- Media URLs (`imageUrl`, `audioUrl`, `imageUrls`, `pinnedAudioUrl`) are public links the workers fetch: a project upload's `url`, a `/stock/*` or `/music` result, a `/generate-speech` file you hosted, or any other public URL.
+- `speech` on a `video` or `avatar` job is the account's own voiceover instead of an `audioUrl`: `{"speech": {"projectId": "…", "blockIds": ["intro", "offer"]}}`. The blocks' takes are used as they are, in the project's order and with its silences between them, and a block that still needs speech is made first — nothing to export, host or hand over. The job comes back with its `speech`, saying where each block landed in what was said, so captions and cuts line up with the clip.
+- On an `image` or `video` job, `width` and `height` go together or not at all. Leave them out and the render keeps the source picture's aspect. On a `video` job they are the shape of a clip made from the words alone: a clip that opens on `imageUrl` comes out on that picture's shape, and asking for both is refused.
+- `resolution` on a `video` or `avatar` job is the size it is delivered at: `480p`, `720p` (the default) or `1080p`. It names the clip's short side, and the long side follows the shape of the picture it came from — a 16:9 picture is 854×480, 1280×720 or 1920×1080, an upright one 480×846, 720×1280 or 1080×1920. The clip arrives at the resolution it asked for whatever went in, so you never get back a size you did not ask for.
+- `model` on a `video` job is what it is made on: `h3` (the default) gives sharper detail and smoother motion; `h3-lite` is quicker and costs half as much: half a video credit a second at `720p` and `1080p`, a quarter at `480p`.
+- `addons` on a `video` job steers it on top of its model, each as `{name}`: `{name: "motion"}` for people moving naturally through spins, turns and full-body action, `{name: "dance"}` for dancing, `{name: "realism"}` for a real photo's natural skin and candid look instead of the glossy one; any of them together. An `avatar` or `image` job takes `{name: "realism"}` too.
+- Each resolution is rendered at its own size rather than one render written out three ways, so the rate follows what it takes to make. Nothing renders above 720p: a larger picture is kept whole as the reference it is, and the render runs on a copy cut to size. `1080p` takes those frames through an upscaler on the way out, so the clip carries real detail at the size it is delivered at rather than being stretched to it, at the `720p` rate. `480p` is drawn on a canvas of its own size, a fraction of the pixels, and costs half the `720p` rate.
+- An avatar made from a picture smaller than we render at is drawn at that picture's size and taken up to the resolution asked for on the way out. It still arrives at that resolution; the picture simply has less detail to carry into it.
+- Asking for the same `video`, `image` or `music` twice is two tries at it, charged twice. The same `avatar` job again is the clip you already have, charged once.
+- The renders spend video credits, which are their own balance, not the characters speech uses. `pool` picks which: `priority` (rented GPUs that start the job now) or `offpeak` (our own GPUs while they are idle, with no promise about when it starts). Left out, the job goes to priority when its credits cover it and to off-peak when they don't; the job's `pool` says which. Out of credits in the pool named, or in both when none is, is a `422` with an `upgradeUrl`.
+- A song is the exception: it spends the credits speech spends, 10 characters for every second of music. `pool` still picks the GPUs it runs on. A song's length is its own, so while it is written it holds what the longest one costs (3,000) and gives back what it didn't deliver. Fewer than that left is a `422` with an `upgradeUrl`.
+- A job is charged on what it delivered: the clip's own seconds, the song's own length, the one still. A clip never costs more than it held when it started. A job that fails or is cancelled costs nothing.
+
+### The job object
+
+```json
+{
+  "id": "4nR2bXq...", "kind": "video", "status": "completed", "pool": "priority",
+  "input": { "prompt": "the logo spins", "imageUrl": "https://cdn.lazybird.app/..." },
+  "output": { "url": "https://cdn.lazybird.app/...mp4", "seconds": 6, "width": 832, "height": 480 },
+  "credits": 6, "createdAt": "2026-01-09T10:02:11.000Z", "updatedAt": "2026-01-09T10:04:52.000Z"
+}
+```
+
+- `status` is `queued`, then `running`, then one of `completed`, `failed` and `cancelled`. A finished job stays as it finished.
+- `output.url` is the file the render, still or song landed in, for those four kinds. The readings answer in `output.data`: `transcript` and `timings` give the text and its word timings, `faces` the boxes it found, `safety` `nsfw` with its score, `language` the languages it heard, best first. A finished `avatar` or `video` clip also has `output.lastFrameUrl`, its last frame as a picture, for the next clip to open on (`firstFrame: {jobId}`, or a `video` job's `imageUrl`).
+- `error` says why a failed job failed. `credits` is what it was charged.
+- `GET /jobs` lists your own jobs, newest first: filter with `kind` and `status`, page with `limit` (1–100) and the response's `nextCursor` as `cursor`.
+
+### Being told when a job is done
+
+Jobs are not polled. Every change to one — queued, running, and how it ended — is published on your realtime channel, so a client is told the moment its render lands:
+
+```js
+// Server-side (Node, with the `ws` package): the key travels in a header, never in the URL.
+// apiKey comes from your app's own config
+import WebSocket from "ws";
+const headers = { "X-API-Key": apiKey };
+const { userId } = await (await fetch("https://api.lazybird.app/v2/me", { headers })).json();
+const socket = new WebSocket("wss://api.lazybird.app/ws", { headers });
+socket.on("open", () => socket.send(JSON.stringify({ type: "subscribe", channels: ["user:" + userId] })));
+socket.on("message", (data) => {
+  const { type, message } = JSON.parse(data.toString());
+  if (type !== "message" || message.type !== "media_job_updated") return;
+  const job = message.job;        // the whole job, as POST /jobs returned it
+  if (job.status === "completed") console.log(job.id, job.output.url);
+});
+```
+
+Keep API keys out of browsers: a browser `WebSocket` can't set headers, so connect from your server.
+
+The channel also carries `project_export_updated` for renders of a project. `GET /jobs/{jobId}` is there for a client that can't hold a socket open (a script, a serverless function): read the job once the work is likely done, not in a tight loop.
+
+### Avatars
+
+An `avatar` job names someone made first, so the people an account has speak are a list it holds rather than a face sent with every render.
+
+```http
+POST /avatars                {"name", "imageUrl", "pool"?}                 → 202 { avatar, job }
+GET /avatars                                                               → { avatars }
+GET /avatars/{avatarId}                                                    → { avatar }
+DELETE /avatars/{avatarId}                                                 → { deleted }
+```
+
+Making one is a job like any render — the picture is stored and the avatar's first rest stills are rendered — so `POST /avatars` answers with the queued job (an `avatar-setup` kind) and the avatar, already on the account with `status` `pending` and that job's `jobId`. It turns `preparing` and then `ready` once the job lands, goes away if the job fails or is cancelled, and deleting it while pending cancels the job.
+
+```json
+{
+  "avatar": {
+    "id": "9Rk4mTp...", "name": "Maya",
+    "imageUrl": "https://cdn.lazybird.app/users/.../maya-3f2a91c0d4.jpg",
+    "status": "ready", "stillsReady": 3,
+    "stills": [{ "id": "Xq2vB8...", "imageUrl": "https://cdn.lazybird.app/users/.../maya-still-0.png" }, ...],
+    "createdAt": "2026-01-09T10:02:11.000Z", "updatedAt": "2026-01-09T10:02:11.000Z"
+  }
+}
+```
+
+- `imageUrl` is a public link to a picture of that person, up to 20 MB, and only of someone whose likeness the account may use. It is copied into the account's own storage as the avatar is made, and the avatar's `imageUrl` is that copy: the link you sent can change afterwards without changing the avatar.
+- Making an avatar costs **10 video credits**, out of the off-peak pool unless `pool` says otherwise. They buy the avatar, not one render: the stored picture, and the rest stills its clips are pinned to — rendered, filled in and kept up to date for free for as long as the account keeps it.
+- `status` is `pending` while the job making it runs (no `imageUrl` yet, and it can't speak), `preparing` while those first stills render and `ready` once it has them, and `stillsReady` counts them. An avatar speaks from the moment it exists: `preparing` is about how varied a long clip looks, not whether it renders. A clip pins a still every 30 s at its quietest frames, so a long one renders more first — 3 to begin with, up to 10, free.
+- A clip opens on one of the avatar's `stills`, picked at random, and takes turns with the others from there. `firstFrame` picks the shot instead: `{"stillId": "…"}`, one of the avatar's `stills` (each has an `id` it keeps), after which the clip takes turns with the other stills as usual; or `{"imageUrl": "…"}`, a public link to a picture of the same person, up to 20 MB, copied into your storage for this clip. The clip stays on that picture — the avatar's stills are of its own shot — and comes out on its shape. Or `{"jobId": "…"}` carries on from an earlier `avatar` or `video` job of yours: the clip opens on that one's last frame (its `output.lastFrameUrl`), so scenes cut together without a jump. When that job was a clip of the same avatar on its own stills, this one keeps taking turns with them; otherwise it stays on that frame. The job's `firstFrameUrl` is the picture it opens on, from the moment it is queued; a still the clip renders first is there once the avatar's `stills` list it.
+- `instructions` direct the acting, up to 50 of them: `{"instruction": "smiles warmly", "seconds": 0.5}` at a moment, or `start` and `end` over a stretch, with `words` — the words it falls on — to place it on what is said. `pinnedFrames` hold up to 16 stretches to a frame, none overlapping and none longer than 10 seconds: the clip is cut at `start` and `end` and comes back to that frame at both, so a gesture in between lands and settles where you want it. A pin names `stillId`, one of the avatar's stills, or `imageUrl`, a picture of the same person — the opening shot otherwise — and may carry an `instruction` and `words` for what happens in between. A direction that starts after the clip ends is a 400.
+- `DELETE` lets an avatar go, picture and all; the clips already made from it stay. A deleted avatar is not refunded, and the picture can't be swapped — a new face is a new avatar.
+- An account keeps up to 100 avatars and makes up to 10 a minute. The `jobs` scope covers these routes.
 
 ## Errors
 
@@ -570,6 +766,7 @@ Errors are JSON:
 |---|---|---|
 | `400` | Invalid input: unknown `voiceId`, unsupported SSML, missing or unknown field, invalid `cursor`, wrong or expired login code | Fix the request using `error` and `details`. Don't retry unchanged. |
 | `401` | Missing or invalid API key | Check the key the app sends in `X-API-Key`, or create a new one |
+| `403` | The key is good, but this account cannot reach that project, voice or job — it belongs to someone else | Don't retry, and don't tell the user their key is broken. Check the id. |
 | `422` | Plan limit: out of credits, no free voice slot, storage full, or feature not on the plan | `GET /me` to confirm, then tell the user. Give them `upgradeUrl` when the body has one, or offer `POST /checkout`. |
 | `429` | Too many requests, too many exports at once, or today's render length used up | Wait `Retry-After` seconds, then retry |
 | `5xx` | Server error | Retry with exponential backoff, up to 2–3 times |
