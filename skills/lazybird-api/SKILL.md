@@ -56,7 +56,7 @@ The Lazybird plugin connects the MCP server. The user signs in to Lazybird once 
 | `delete_avatar` | `{ avatarId }` lets one go, picture and all; the clips already made from it stay. |
 
 1. Help write or polish the script. If the user hasn't picked a voice, `search_voices` and suggest two or three that fit, with their preview links.
-2. `generate_speech`, then share the link. To save a file, download it: `curl -sSL -o voiceover.mp3 "<audioUrl>"`.
+2. `generate_speech`, then share the link. To save a file, fetch its URL and write the bytes to a file.
 3. Before long jobs or batches, check `get_account`. When the user runs out, say so and link https://www.lazybird.app/pricing.
 
 - Every voice, cloned ones included, speaks every supported language. For text in another language than the voice's, set `locale` with a region (`es-ES`).
@@ -199,11 +199,12 @@ Animations are GSAP tweens on the timeline, each targeting a block or an element
 4. **Projects** for several voices, video, subtitles or a share link: see "Projects and video" below.
 5. **Errors.** Read the JSON `error` message and follow the error table below.
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  --max-time 300 --fail-with-body -o speech.mp3 \
-  --data '{"voiceId":"tgJ2Hes6DauwTg8kFrRPLN","text":"Hello from Lazybird."}'
+```http
+POST /generate-speech
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"voiceId":"tgJ2Hes6DauwTg8kFrRPLN","text":"Hello from Lazybird."}
 ```
 
 ### Critical rules
@@ -220,17 +221,12 @@ curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
 
 `GET /voices` is public; with a key it also returns the key owner's voices. It returns `{ myVoices, library, totals }`: those voices (plus the clones teammates shared with their team) and the public library (the owner's published voices included), each up to `limit` (default and max 100). Both lists follow `sort` exactly, ties by `id`; voices starred in the Studio carry `"favorite": true` but keep their place.
 
-```bash
-# English (UK) male voices
-curl -sS "https://api.lazybird.app/v2/voices?language=en-GB&gender=male"
-# Every English locale, female
-curl -sS "https://api.lazybird.app/v2/voices?language=en&gender=female"
-# Character voices
-curl -sS "https://api.lazybird.app/v2/voices?labels=Character"
-# Search names, descriptions and labels
-curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
-# Voices with speaking styles: those with a non-empty styleList
-curl -sS "https://api.lazybird.app/v2/voices?language=en-US"
+```http
+GET /voices?language=en-GB&gender=male       (English UK male voices)
+GET /voices?language=en&gender=female        (every English locale)
+GET /voices?labels=Character                 (character voices)
+GET /voices?q=narrator                       (names, descriptions, labels)
+GET /voices?language=en-US                   (voices with a styleList)
 ```
 
 Filters: `q` (search words, all must match), `language` (a locale like `ja-JP`, or `ja` for all its locales), `gender`, `labels` (comma-separated, all must match), `sort` (`recommended` default, `trending` for most uses in the last 7 days, `usage`, `recent`, `name`). To page, add `section=library` (or `myVoices`) and send each response's `nextCursor` back as `cursor` with the same filters and sort; the last page has none. A malformed cursor, one from another sort, or one whose voice was removed is a `400`: start again from the first page.
@@ -284,11 +280,15 @@ Everything our GPUs make besides speech is one route, `POST /v2/jobs`, with `kin
 
 How a kind is rendered — the model, the steps, the quality setting — is Lazybird's to pick and to tune, so `input` takes the fields above and nothing else: an unknown field is a `400`.
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/jobs" -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  --data '{"kind":"video","input":{"prompt":"the logo spins","imageUrl":"https://cdn.lazybird.app/...png","seconds":6}}'
-# → 202 {"job":{"id":"...","status":"queued", ...}}
+```http
+POST /jobs
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"kind":"video","input":{"prompt":"the logo spins","imageUrl":"https://cdn.lazybird.app/...png","seconds":6}}
 ```
+
+→ `202 {"job":{"id":"...","status":"queued", ...}}`
 
 - `speech` is the account's own voiceover as a job's audio: `{"speech": {"projectId": "…", "blockIds": ["intro", "offer"]}}`. The blocks' takes are used as they are, in the project's order and with its silences between them; a block that still needs speech is made first. Nothing is exported or hosted, and the job comes back with where each block landed in what was said. For speech as a file elsewhere, `POST /v2/projects/{projectId}/speech/file {"blockIds": [...]}` gives a 30-day mp3 link that needs no key.
 - The call answers `202` the moment the job is queued. Where it gets to after that arrives on the account's realtime channel: connect to `wss://api.lazybird.app/ws` with the key in the `X-API-Key` header (`?api_key=` only where headers are impossible), send `{"type":"subscribe","channels":["user:<userId from GET /me>"]}`, and read the `media_job_updated` messages, each carrying the whole job. `GET /jobs/{id}` is for a client that can't hold a socket open — read it once the work is likely done, never in a tight loop.
@@ -327,7 +327,7 @@ All errors are JSON: `{ "error": "message", "name": "InputError", "details": {..
 
 ## Long scripts
 
-Time grows with length: about 3,000 characters took ~45 s and produced ~4 minutes of audio. For audiobooks or long narration, split on paragraph or sentence boundaries into parts of up to ~3,000 characters (`generate_speech` takes 5,000 at most; the REST API has no hard cap), generate them in order (or a few in parallel), then join the MP3s, e.g. `ffmpeg -f concat -safe 0 -i list.txt -c copy out.mp3`. In SSML, `<break time="1s"/>` adds pauses between sections.
+Time grows with length: about 3,000 characters took ~45 s and produced ~4 minutes of audio. For audiobooks or long narration, split on paragraph or sentence boundaries into parts of up to ~3,000 characters (`generate_speech` takes 5,000 at most; the REST API has no hard cap), generate them in order (or a few in parallel), then join the MP3s in order with any audio editor. In SSML, `<break time="1s"/>` adds pauses between sections.
 
 ## Consent for cloned voices
 

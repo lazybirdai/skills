@@ -40,10 +40,11 @@ Users create keys at https://www.lazybird.app/platform (API Keys), or get one th
 
 Use this when the user has no key. It needs only an email address and no web login. Ask the user which email to use.
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/auth/request-code" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"you@example.com"}'
+```http
+POST /auth/request-code
+Content-Type: application/json
+
+{"email":"you@example.com"}
 ```
 
 - Returns `202 { "sent": true, "expiresInSeconds": 600 }`, whether or not an account exists.
@@ -52,10 +53,11 @@ curl -sS -X POST "https://api.lazybird.app/v2/auth/request-code" \
 
 The user reads the 6-digit code from their inbox. You can read it yourself if you have inbox access. Then:
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/auth/verify-code" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"you@example.com","code":"123456","keyName":"my agent"}'
+```http
+POST /auth/verify-code
+Content-Type: application/json
+
+{"email":"you@example.com","code":"123456","keyName":"my agent"}
 ```
 
 - Returns `{ "apiKey", "userId", "email", "isNewAccount" }`. A new account starts on the free plan.
@@ -67,8 +69,9 @@ curl -sS -X POST "https://api.lazybird.app/v2/auth/verify-code" \
 
 ## Account and upgrade
 
-```bash
-curl -sS "https://api.lazybird.app/v2/me" -H "X-API-Key: YOUR_API_KEY"
+```http
+GET /me
+X-API-Key: YOUR_API_KEY
 ```
 
 ```json
@@ -93,20 +96,24 @@ curl -sS "https://api.lazybird.app/v2/me" -H "X-API-Key: YOUR_API_KEY"
 
 Upgrade:
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/checkout" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{"plan":"pro","interval":"monthly"}'
+```http
+POST /checkout
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"plan":"pro","interval":"monthly"}
 ```
 
 - Returns `{ "checkoutUrl": "https://..." }`. `plan` is `creator`, `pro` or `max`, and `interval` is `monthly` or `yearly`.
 
 Buy extra credits once, with or without a plan:
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/checkout" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{"creditsUsd":10}'
+```http
+POST /checkout
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"creditsUsd":10}
 ```
 
 - Extra credits need a plan. Price per 1M credits: 20 USD on Creator, 5 USD on Pro or Max. Pay any whole number of US dollars from 10 to 1,000.
@@ -137,11 +144,12 @@ GET /voices
 | `section` | `myVoices` or `library`: return only that section, one page at a time |
 | `cursor` | The previous page's `nextCursor`, together with `section` |
 
-```bash
-curl -sS "https://api.lazybird.app/v2/voices?language=en-US&gender=female"
-curl -sS "https://api.lazybird.app/v2/voices?labels=Character"
-curl -sS "https://api.lazybird.app/v2/voices?q=narrator"
-curl -sS "https://api.lazybird.app/v2/voices?section=myVoices" -H "X-API-Key: YOUR_API_KEY"
+```http
+GET /voices?language=en-US&gender=female
+GET /voices?labels=Character
+GET /voices?q=narrator
+GET /voices?section=myVoices
+X-API-Key: YOUR_API_KEY
 ```
 
 Order: both sections follow `sort` exactly, and voices that tie are ordered by `id`, so the order stays the same from page to page. Voices the caller starred in the Studio carry `"favorite": true` but keep their place.
@@ -253,16 +261,19 @@ Send `Accept: application/json` and the answer is a JSON body instead — the on
 
 `audioUrl` is the same audio as the file answer, as a `data:` URL; `duration` is its length in seconds, and `start` and `end` are seconds from the start of the audio.
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/generate-speech" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  --max-time 300 --fail-with-body -o speech.mp3 \
-  --data '{
-    "voiceId": "tgJ2Hes6DauwTg8kFrRPLN",
-    "text": "Hola, este audio usa una configuración regional en español.",
-    "settings": { "locale": "es-ES", "speed": 0.95 }
-  }'
+```http
+POST /generate-speech
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{
+  "voiceId": "tgJ2Hes6DauwTg8kFrRPLN",
+  "text": "Hola, este audio usa una configuración regional en español.",
+  "settings": { "locale": "es-ES", "speed": 0.95 }
+}
 ```
+
+Give the request a long timeout (120–300 s), check the status code first, then save the response body as the `.mp3` file.
 
 ## SSML
 
@@ -340,10 +351,7 @@ For browser apps, call your own backend endpoint, which calls Lazybird with the 
 - There is no hard length cap, but generation time grows with length. In one test, 3,000 characters took ~45 s and returned ~4 minutes of audio. Use long timeouts (120–300 s).
 - For long narration, split the script into chunks of up to ~3,000 characters on paragraph or sentence boundaries. Generate the chunks in order, or a few in parallel, then concatenate them:
 
-```bash
-printf "file '%s'\n" part-*.mp3 > list.txt
-ffmpeg -f concat -safe 0 -i list.txt -c copy narration.mp3
-```
+Join the parts in order with any audio editor or with ffmpeg's concat demuxer (one `file` line per part, then `ffmpeg -f concat`).
 
 - Keep the same `voiceId` and `settings` for every chunk so they sound consistent.
 - Cost is one credit per character, so check `GET /me` → `credits.remaining` first.
@@ -360,18 +368,22 @@ Only clone a voice that is the user's own, or whose speaker agreed to it (see th
 
 Upload a file as multipart (`name` and `sample`, MP3, WAV or OGG, up to 20 MB):
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/voices" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -F "name=Narrator" -F "rightsConfirmed=true" -F "sample=@sample.wav"
+```http
+POST /voices
+X-API-Key: YOUR_API_KEY
+Content-Type: multipart/form-data
+
+name=Narrator, rightsConfirmed=true, sample=<the audio file>
 ```
 
 Or send JSON with a publicly reachable `sampleUrl`:
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/voices" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{"name":"Narrator","sampleUrl":"https://example.com/sample.wav","rightsConfirmed":true}'
+```http
+POST /voices
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"name":"Narrator","sampleUrl":"https://example.com/sample.wav","rightsConfirmed":true}
 ```
 
 - Send `sample` or `sampleUrl`, not both.
@@ -395,10 +407,12 @@ Generates a brand-new voice from a description of who is speaking, and returns a
 | `language` | No | Locale of `text`, e.g. `en-US`. It's detected when omitted. |
 | `seed` | No | 0–2147483647. Omit it for a new random voice. |
 
-```bash
-curl -sS -X POST "https://api.lazybird.app/v2/voices/design" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{"description":"A calm, deep-voiced middle-aged British man, warm documentary narrator","text":"Deep in the forest, the old oak has stood for three hundred years."}'
+```http
+POST /voices/design
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"description":"A calm, deep-voiced middle-aged British man, warm documentary narrator","text":"Deep in the forest, the old oak has stood for three hundred years."}
 ```
 
 ```json
@@ -416,10 +430,12 @@ These work on your own voices only.
 
 Edit: send only the fields to change.
 
-```bash
-curl -sS -X PATCH "https://api.lazybird.app/v2/voices/abc123" \
-  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{"name":"Narrator","description":"Deep, calm narrator","labels":["Narrator","Male"],"language":"en-US","avatarUrl":"https://example.com/avatar.png"}'
+```http
+PATCH /voices/abc123
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+{"name":"Narrator","description":"Deep, calm narrator","labels":["Narrator","Male"],"language":"en-US","avatarUrl":"https://example.com/avatar.png"}
 ```
 
 | Field | Notes |
@@ -441,10 +457,12 @@ Replace the sample a voice is cloned from, keeping its id:
 PUT /voices/{voiceId}/sample
 ```
 
-```bash
-curl -sS -X PUT "https://api.lazybird.app/v2/voices/abc123/sample" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -F "sample=@sample.wav" -F "rightsConfirmed=true"
+```http
+PUT /voices/abc123/sample
+X-API-Key: YOUR_API_KEY
+Content-Type: multipart/form-data
+
+sample=<the audio file>, rightsConfirmed=true
 ```
 
 - Send `sample` (multipart, MP3/WAV/OGG up to 20 MB) or JSON `{"sampleUrl":"https://..."}`, under the same rules as cloning: one speaker, 10–30 seconds, 3 seconds at the very least.
@@ -596,10 +614,11 @@ GET /projects/{projectId}/uploads                                               
 - `from-url` copies a stock result or another Lazybird file (`cdn.lazybird.app`, Pexels or Pixabay URLs). Other sites are refused (`400 Unsupported asset URL`): download the file and upload it.
 - A local file: `POST .../uploads` with `type` `image`, `video` or `audio` and `size` in bytes. Then POST a multipart form to `uploadUrl`, without the API key: each of `uploadFields` as a field, in order, then the file as `file`. The form works for an hour. Then `finalize`.
 
-```bash
-# uploadFields → one -F per field, in order; the file goes last
-curl -X POST "UPLOAD_URL" -F "key=..." -F "Content-Type=video/mp4" -F "Policy=..." \
-  -F "X-Amz-Signature=..." ... -F "file=@clip.mp4"
+```http
+POST <uploadUrl>
+Content-Type: multipart/form-data
+
+one field for each entry of uploadFields, in order, then the file as "file"
 ```
 
 - A file is up to 100 MB, and uploads share the plan's storage. On the free plan every asset, uploaded or made, is kept for 90 days.
