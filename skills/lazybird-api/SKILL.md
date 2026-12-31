@@ -4,7 +4,7 @@ description: Make speech, voiceovers and videos with Lazybird (MCP tools and the
 license: MIT
 metadata:
   author: Lazybird
-  version: "2.2.0"
+  version: "2.4.0"
   homepage: https://www.lazybird.app
   source: https://github.com/lazybirdai/skills
   documentation: https://www.lazybird.app/docs/api-reference
@@ -272,7 +272,12 @@ Everything our GPUs make besides speech is one route, `POST /v2/jobs`, with `kin
 | `avatar-setup` | An avatar, from a picture of the person (`POST /v2/avatars` submits it) | `name`, `imageUrl`, `voiceId`?, `parentId`? | 10 credits |
 | `image` | A still, from a prompt and reference pictures | `prompt`, `imageUrls`? (≤4), `width`+`height`?, `addons`? (`[{name: "realism"}]`) | 3 credits |
 | `music` | A song from a style and lyrics, or an instrumental | `style`, `lyrics`; `instrumental: true` (lyrics optional) | 10 **voice** credits a second, ≤300 s |
-| `transcript` | Speech to text with word timings | `audioUrl`, `language`?, `timestamps`? (words are timed unless `false`) | free |
+| `map` | A silent clip of an animated map: the globe, then stop to stop with the route drawn, down to the last one's streets | `stops` (1–10 `{lat, lng, label?, zoom?}`, in order), `seconds`? (4–60, 12 otherwise), `width`+`height`?, `style`? (`dark`\|`light`), `color`?, `route`? | 10 **voice** credits a second |
+| `3d` | A silent clip of a three.js scene you write, drawn on a GPU | `script` (an ES module, see the **lazybird-video** skill), `files`? (≤20 `{name, url}`), `seconds`? (≤60, 5 otherwise), `width`+`height`? | 10 **voice** credits a second |
+| `voice-change` | A recording said again in another voice, its timing and delivery kept | `audioUrl`, `voiceId`, `singing`? | 10 **voice** credits a second, ≤300 s |
+| `stems` | A recording pulled apart: the voices, and everything else | `audioUrl` | 2 **voice** credits a second, ≤1 h |
+| `speakers` | Who speaks when | `audioUrl`, `speakers`? | free |
+| `transcript` | Speech to text with word timings | `audioUrl`, `language`?, `timestamps`? (words are timed unless `false`) | 2 **voice** credits a second |
 | `timings` | Word timings for text you have | `audioUrl`, `text`, `language`? | free |
 | `faces` | The faces in a picture | `imageUrl` | free |
 | `safety` | Whether a picture is safe to publish | `imageUrl` | free |
