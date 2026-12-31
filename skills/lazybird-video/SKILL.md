@@ -4,7 +4,7 @@ description: Advanced motion design for Lazybird videos, through the Lazybird MC
 license: MIT
 metadata:
   author: Lazybird
-  version: "2.4.0"
+  version: "2.5.0"
   homepage: https://www.lazybird.app
   source: https://github.com/lazybirdai/skills
   documentation: https://www.lazybird.app/docs/api-reference
@@ -14,7 +14,7 @@ metadata:
 
 This skill builds on the **lazybird-api** skill's "Building a video": the work loop, canvas, media, the three kinds of block, basic animations and the export. Everything here is still `edit_project` changes. Over REST it is `PATCH /v2/projects/{projectId}` with `{"changes": [...]}`. The full schema of every change is served live by `read_video_guide`, or over REST by `GET /v2/projects/change-schema`, whose `guide` field holds it. If this skill and the live guide disagree, the live guide wins.
 
-Tools: `read_project`, `edit_project`, `search_stock_media`, `search_music`, `add_project_file`, `list_assets`, `start_media_job`/`get_jobs`, `share_project` and `export_project`. Over MCP or REST you can't see frames. So keep every effect simple to reason about, and confirm motion in an export.
+Tools: `read_project`, `edit_project`, `search_stock_media`, `search_music`, `add_project_file`, `list_assets`, `start_media_job`/`get_jobs`, `share_project` and `export_project`. Look at the result with `preview_project` (REST: `POST /projects/{id}/preview`): stills at up to six moments, as the export draws them, with a list of what looks wrong. The ready-made looks and pieces, and a guide for each kind of video, are in the lazybird-api skill's "Looks, pieces and guides": use those first, and this skill for what they don't do.
 
 ## Elements in full
 
@@ -116,10 +116,10 @@ Use 3–5 kinds in a video. At most a third of the seams should be hard cuts.
 
 - **Motion blur:** `set_canvas {"motionBlur": {"shutter": 240}}`, from 0 to 720; 360 is strong. It smears fast movers along their path. Use it when things move fast or the user asks for a filmic look.
 - **`set_style {style: {className, props}}`** is one class rule, used through `classes`. A second rule for the same class replaces it. `delete_style` takes the class name as its `id`. Use classes for looks shared by many elements, such as a caption style or a card.
-- **`set_font {font: {family, src, weight?, style?}}`:**
+- **`set_font {font: {family, src?, weight?, style?}}`:**
   - `weight` is "100"–"900", "normal" or "bold", and `style` is "normal" or "italic". Add one face per weight and style you use, then set `font-family` in a style. `delete_font` removes every face of the family.
-  - `src` must be a font file in the account's Lazybird storage, i.e. a `cdn.lazybird.app` URL such as a font in `read_project`'s `uploads`. A font URL from anywhere else is refused.
-  - The public upload routes take images, video and audio only. If the project has no font file yet, keep the text in DM Sans and tell the user they can add the font in the Lazybird Studio.
+  - A Google font needs only its `family` (and the `weight` you use): leave `src` out.
+  - Any other font needs `src`, a font file in the account's Lazybird storage, i.e. a `cdn.lazybird.app` URL such as a font in `read_project`'s `uploads`. The public upload routes take images, video and audio only, so the user adds such a font in the Lazybird Studio.
   - Text is in DM Sans (every weight, plus italic) unless a style sets `font-family`. A family that isn't added falls back to a system font.
   - DM Sans draws Latin script only. For Cyrillic, Greek, Vietnamese, Chinese, Japanese, Korean, Arabic, Devanagari and other scripts, set a stored Noto face (e.g. Noto Sans JP) on that text.
 - **`set_variable {variable: {id, type: string|color|number|boolean, label, value}}`:**
@@ -131,7 +131,7 @@ Use 3–5 kinds in a video. At most a third of the seams should be hard cuts.
 
 ## 3D scenes
 
-A `3d` media job draws a three.js scene and lands as a clip, which goes on the timeline as any video block does: titles, captions and animations sit over it. It has no see-through background, so give the scene the ground the shot needs. Make it at the canvas's own size and for the length of its shot, up to 60 seconds.
+A `3d` media job draws a three.js scene and lands as a clip, which goes on the timeline as any video block does: titles, captions and animations sit over it. Give the scene the ground the shot needs, or send `transparent: true` to lay it over the video: see below. Make it at the canvas's own size and for the length of its shot, up to 60 seconds.
 
 `script` is an ES module. Its default export builds the scene once and returns the function that draws a moment of it:
 
@@ -161,13 +161,15 @@ export default async ({ THREE, renderer, width, height, seconds, files }) => {
 
 - It can import from `three`, `three/addons/…` (loaders, postprocessing, text geometry), `three/webgpu` and `three/tsl`. It reaches nothing on the web: models, textures, fonts and HDRIs come in `files [{name, url}]`, and load by `files["name"]`.
 - Everything moves by `time`: no clock, timer, `requestAnimationFrame` or unseeded `Math.random()`. Run a simulation once while building, into arrays, and look it up by `time`.
+- `transparent: true` keeps what the scene leaves empty see-through, in a WebM: a product turning over footage, a logo over a title. Set no `scene.background`, and render straight with `renderer`: most postprocessing fills the background. For a shadow on the video itself, use a floor with `THREE.ShadowMaterial`. Exports and previews show it see-through; Safari doesn't in the Studio.
+- To play a Lottie file, read the guide's `lottie` topic: it has the script.
 - One hero object beats a crowd, and one camera move that ends on it beats a long orbit. Light it with an environment, a key and a rim. Keep `roughness` around 0.45 or more on metal and bloom to the brightest points, or detail burns out.
 - Put words in the project's own text blocks, over the clip: they stay sharp and the user can edit them. Use 3D text only when the text is the object.
 - A scene may use 3 GB of graphics memory. A script that fails costs nothing, and the job's `error` says why: fix that and send it again. Try a costly idea at 2 or 3 seconds first.
 
 ## Custom scripts
 
-Scripts cover what blocks and animations can't do on the picture itself: a particle field over footage, a chart that draws itself, generative patterns. For three.js, make a `3d` job instead. Reach for blocks and animations first. Scripts run only in the export. They don't run in the Studio, the share link's live preview, or anything you can read back, so the user sees nothing of them until a render.
+Scripts cover what blocks and animations can't do on the picture itself: a particle field over footage, a chart that draws itself, generative patterns. For three.js, make a `3d` job instead. Reach for blocks and animations first. Scripts run in the export and in `preview_project`, never in the Studio or the share link's live preview: look at your script's work with `preview_project`, and tell the user they will see it once the video is exported.
 
 - **`set_script {script: {id, code}}`:** a second `set_script` with the same id replaces the script in place, and `delete_script` takes the id. Scripts run in the order they were added, each on its own, so one that throws leaves the others running.
 - **Limits:** up to 20 scripts, 50,000 characters each and 200,000 in total. The code must parse, or the change is refused.

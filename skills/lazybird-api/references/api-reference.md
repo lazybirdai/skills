@@ -503,7 +503,7 @@ Returns `{ "deleted": true }` and frees the voice slot. The voice's processed sa
 
 A project is a voiceover script, optionally on a video canvas with pictures, video clips, text, shapes, music and animations. It is what the Lazybird Studio edits, so a project made through the API opens there too (`projectUrl`). Speech uses the same credits as `/generate-speech`.
 
-The flow: `POST /projects` → `PATCH /projects/{projectId}` with changes → `POST /projects/{projectId}/speech` → `POST /projects/{projectId}/exports`, poll the export → `POST /projects/{projectId}/share`.
+The flow: `POST /projects` → `PATCH /projects/{projectId}` with changes → `POST /projects/{projectId}/speech` → `POST /projects/{projectId}/preview` to look at the picture → `POST /projects/{projectId}/exports`, poll the export → `POST /projects/{projectId}/share`.
 
 ### Create, list, read, duplicate, delete
 
@@ -523,10 +523,11 @@ DELETE /projects/{projectId}
 
 ```http
 GET /projects/change-schema     (no key needed)
+GET /projects/video-guide?topic=pieces
 PATCH /projects/{projectId}     {"changes": [ ... ]}
 ```
 
-`GET /projects/change-schema` returns `{ description, changes, guide }`: the JSON Schema of every change and a guide to building the picture and sound (the shape of every block, animation, canvas, style, font and variable, with examples and timing craft). Read the guide before the first `add_block`.
+`GET /projects/change-schema` returns `{ description, changes, guide }`: the JSON Schema of every change and a guide to building the picture and sound (the shape of every block, animation, canvas, style, font and variable, with examples and timing craft). Read the guide before the first `add_block`. `GET /projects/video-guide` returns `{ topics, guide }`: with `topic`, the guide for one kind of video or one part of it (`pieces` lists every ready-made look and piece).
 
 `changes` is a list of up to 200, applied in order, all or none:
 
@@ -585,6 +586,7 @@ The link carries its own access, so whoever holds it fetches the file without an
 ### Render an export
 
 ```http
+POST /projects/{projectId}/preview   {"times": [0.5, 3, 7.2]}               → { frames, problems }
 POST /projects/{projectId}/exports   {"type": "video", "format": "mp4"}   → 202 {"export": {...}}
 GET /projects/{projectId}/exports                                         → { exports }
 GET /projects/{projectId}/exports/{exportId}                              → {"export": {...}}
@@ -680,7 +682,7 @@ DELETE /jobs/{jobId}                                                       → {
 | `image` | A still, from a prompt and any reference pictures | `prompt`, `imageUrls`? (up to 4, referred to as "image 1", "picture 2"), `width`+`height`?, `addons`? (`[{name: "realism"}]`) | 3 credits |
 | `music` | A song, from a style and lyrics, or an instrumental | `style`, `lyrics` (`[verse]`/`[chorus]` sections); `instrumental: true` for no vocals (`lyrics` optional: section tags alone, or none) | 10 voice credits a second delivered, up to 300 s |
 | `map` | A silent clip of an animated map: the globe, then stop to stop with the route drawn, down to the last one's streets | `stops` (1–10 `{lat, lng, label?, zoom?}`, in order), `seconds`? (4–60, 12 otherwise), `width`+`height`?, `style`? (`dark`\|`light`), `color`?, `route`? | 10 **voice** credits a second |
-| `3d` | A silent clip of a three.js scene you write, drawn on a GPU | `script` (an ES module, see the **lazybird-video** skill), `files`? (≤20 `{name, url}`), `seconds`? (≤60, 5 otherwise), `width`+`height`? | 10 **voice** credits a second |
+| `3d` | A silent clip of a three.js scene you write, drawn on a GPU | `script` (an ES module, see the **lazybird-video** skill), `files`? (≤20 `{name, url}`), `seconds`? (≤60, 5 otherwise), `width`+`height`?, `transparent`? (a see-through background, in a WebM) | 10 **voice** credits a second |
 | `voice-change` | A recording said again in another voice, its timing and delivery kept | `audioUrl`, `voiceId`, `singing`? | 10 **voice** credits a second, ≤300 s |
 | `stems` | A recording pulled apart: the voices, and everything else | `audioUrl` | 2 **voice** credits a second, ≤1 h |
 | `speakers` | Who speaks when | `audioUrl`, `speakers`? | free |
