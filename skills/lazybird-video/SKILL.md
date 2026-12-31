@@ -1,10 +1,10 @@
 ---
 name: lazybird-video
-description: Advanced motion design for Lazybird videos, through the Lazybird MCP tools or the api.lazybird.app REST API. Covers keyframes, motion paths, SVG line drawing and morphing, text split into words or letters, counters and reveals, transitions built from animations, motion blur, style classes, custom fonts and non-Latin text, variables for re-branding, and custom GSAP or canvas scripts that the export renders (particles, self-drawing charts, generative art). Also covers timing, easing and title craft. Use it alongside the lazybird-api skill, which builds the project, its blocks and its export, whenever a video needs more than placed text, footage, music and simple animations (an animated explainer, a motion-graphics ad, kinetic type, a branded template).
+description: Advanced motion design for Lazybird videos, through the Lazybird MCP tools or the api.lazybird.app REST API. Covers keyframes, motion paths, SVG line drawing and morphing, text split into words or letters, counters and reveals, transitions built from animations, motion blur, style classes, custom fonts and non-Latin text, variables for re-branding, 3D scenes (three.js) and animated maps, and custom GSAP or canvas scripts that the export renders (particles, self-drawing charts, generative art). Also covers timing, easing and title craft. Use it alongside the lazybird-api skill, which builds the project, its blocks and its export, whenever a video needs more than placed text, footage, music and simple animations (an animated explainer, a motion-graphics ad, kinetic type, a branded template).
 license: MIT
 metadata:
   author: Lazybird
-  version: "2.2.0"
+  version: "2.4.0"
   homepage: https://www.lazybird.app
   source: https://github.com/lazybirdai/skills
   documentation: https://www.lazybird.app/docs/api-reference
@@ -129,9 +129,45 @@ Use 3–5 kinds in a video. At most a third of the seams should be hard cuts.
   - For a new video, make the palette into variables (`ground`, `ink`, `accent`) and use them everywhere.
   - `delete_variable` takes the id.
 
+## 3D scenes
+
+A `3d` media job draws a three.js scene and lands as a clip, which goes on the timeline as any video block does: titles, captions and animations sit over it. It has no see-through background, so give the scene the ground the shot needs. Make it at the canvas's own size and for the length of its shot, up to 60 seconds.
+
+`script` is an ES module. Its default export builds the scene once and returns the function that draws a moment of it:
+
+```js
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+export default async ({ THREE, renderer, width, height, seconds, files }) => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#101014");
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const camera = new THREE.PerspectiveCamera(35, width / height);
+  const hero = new THREE.Mesh(
+    new THREE.TorusKnotGeometry(1, 0.32, 240, 40),
+    new THREE.MeshPhysicalMaterial({ color: "#d63010", roughness: 0.45, clearcoat: 1 }),
+  );
+  scene.add(hero);
+  return (time) => {
+    const p = time / seconds, ease = p * p * (3 - 2 * p);
+    camera.position.set(0, 0.4, 10 - 3 * ease);
+    camera.lookAt(0, 0, 0);
+    hero.rotation.y = time * 0.5;
+    renderer.render(scene, camera);
+  };
+};
+```
+
+- It can import from `three`, `three/addons/…` (loaders, postprocessing, text geometry), `three/webgpu` and `three/tsl`. It reaches nothing on the web: models, textures, fonts and HDRIs come in `files [{name, url}]`, and load by `files["name"]`.
+- Everything moves by `time`: no clock, timer, `requestAnimationFrame` or unseeded `Math.random()`. Run a simulation once while building, into arrays, and look it up by `time`.
+- One hero object beats a crowd, and one camera move that ends on it beats a long orbit. Light it with an environment, a key and a rim. Keep `roughness` around 0.45 or more on metal and bloom to the brightest points, or detail burns out.
+- Put words in the project's own text blocks, over the clip: they stay sharp and the user can edit them. Use 3D text only when the text is the object.
+- A scene may use 3 GB of graphics memory. A script that fails costs nothing, and the job's `error` says why: fix that and send it again. Try a costly idea at 2 or 3 seconds first.
+
 ## Custom scripts
 
-Scripts cover what blocks and animations can't do: a particle field, a chart that draws itself, generative patterns, physics. Reach for blocks and animations first. Scripts run only in the export. They don't run in the Studio, the share link's live preview, or anything you can read back, so the user sees nothing of them until a render.
+Scripts cover what blocks and animations can't do on the picture itself: a particle field over footage, a chart that draws itself, generative patterns. For three.js, make a `3d` job instead. Reach for blocks and animations first. Scripts run only in the export. They don't run in the Studio, the share link's live preview, or anything you can read back, so the user sees nothing of them until a render.
 
 - **`set_script {script: {id, code}}`:** a second `set_script` with the same id replaces the script in place, and `delete_script` takes the id. Scripts run in the order they were added, each on its own, so one that throws leaves the others running.
 - **Limits:** up to 20 scripts, 50,000 characters each and 200,000 in total. The code must parse, or the change is refused.
