@@ -2,7 +2,7 @@
 
 Official agent skills for [Lazybird](https://www.lazybird.app): speech, voiceovers and video for AI agents.
 
-Install the skills and your agent can turn text or SSML into realistic speech, build multi-voice voiceovers and videos with stock footage, music and on-screen text, export MP4 video, MP3 audio and SRT subtitles, share a project by link, clone a voice from a short sample, design a new voice from a description, make AI video clips, talking-head clips, images, songs, animated maps and 3D scenes, or transcribe audio, all through the [Lazybird API](https://www.lazybird.app/docs/api-reference). It works with Claude Code, Codex, Cursor and any agent that reads `SKILL.md` files.
+Install the skills and your agent can turn text or SSML into realistic speech, build multi-voice voiceovers and videos with stock footage, music and on-screen text, export MP4 video, MP3 audio and SRT subtitles, share a project by link, clone a voice from a short sample, design a new voice from a description, make AI video clips, talking-head clips, images, songs, animated maps and 3D scenes, take the background off a picture or a video, run Auto flows, or transcribe audio, all through the [Lazybird API](https://www.lazybird.app/docs/api-reference). It works with Claude Code, Codex, Cursor and any agent that reads `SKILL.md` files.
 
 ## Install
 
@@ -23,6 +23,7 @@ To add speech or video rendering to your own app, create an API key at https://w
 
 - "Make a 15-second vertical video ad for my coffee shop with music and subtitles."
 - "Make a 30-second animated explainer with kinetic titles and a chart that draws itself."
+- "Make a launch video for my website: https://example.com."
 - "Turn this script into a two-voice podcast intro and export it as an MP3."
 - "Turn this paragraph into an MP3 voiceover with a warm US English female voice."
 - "Find a deep British male narrator voice and generate a 20-second sample."
@@ -34,7 +35,7 @@ To add speech or video rendering to your own app, create an API key at https://w
 
 | Skill | What it covers |
 |---|---|
-| [`lazybird-api`](./skills/lazybird-api) | Speech, voiceovers and video through the Lazybird MCP tools, and the REST API for your own code: voice search, text and SSML speech, multi-voice voiceover and video projects, stock photos, clips and music, MP4/MOV, MP3/WAV/OGG and TXT/DOCX/SRT/VTT exports, share links, voice cloning, voice design, AI video clips, talking heads, images, songs, transcription and word timings, API keys, team key scopes, plans, render limits and error handling. |
+| [`lazybird-api`](./skills/lazybird-api) | Speech, voiceovers and video through the Lazybird MCP tools, and the REST API for your own code: voice search, text and SSML speech, multi-voice voiceover and video projects, stock photos, clips and music, MP4/MOV, MP3/WAV/OGG and TXT/DOCX/SRT/VTT exports, share links, voice cloning, voice design, AI video clips, talking heads, images, songs, cutouts, transcription and word timings, icons and logos, website capture, beat and cut timing, Auto flows, API keys, team key scopes, plans, render limits and error handling. |
 | [`lazybird-video`](./skills/lazybird-video) | Advanced motion design for Lazybird videos, used together with `lazybird-api`: keyframes, motion paths, SVG line drawing and morphing, kinetic type split by word or letter, counters, reveals and transitions built from animations, motion blur, style classes, custom and non-Latin fonts, variables for re-branding, custom GSAP and canvas scripts that the export renders, and timing, easing and title craft. |
 
 ## Data and privacy

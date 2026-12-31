@@ -594,7 +594,7 @@ GET /projects/{projectId}/exports/{exportId}                              → {"
 
 | `type` | `format` | Options |
 |---|---|---|
-| `video` | `mp4`, `mov` | `width` and `height` together (even, 16–4096) to render at another size; the canvas's by default |
+| `video` | `mp4`, `mov`, `webm` | `width` and `height` together (even, 16–4096) to render at another size; the canvas's by default. `webm` leaves the canvas's background see-through, and so does `mov` with `"transparent": true` |
 | `audio` | `mp3`, `wav`, `ogg` | `phone` (`pcm` or `mulaw`) with `wav`: an 8 kHz mono WAV for phone systems |
 | `transcript` | `txt`, `docx`, `srt`, `vtt` | `srt` and `vtt` are timed subtitles |
 
@@ -644,6 +644,9 @@ GET /assets?projectId=&type=&source=&q=&limit=&cursor=                          
 GET /stock/images   (query: q, page)   → { results }
 GET /stock/videos   (query: q, page)   → { results }
 GET /music   (query: q, instrumental, minDuration, maxDuration, page, limit)   → { tracks }
+GET /stock/icons    (query: q, kind=icon|logo, color, page)   → { results }
+POST /websites      { "url" }   → a public page's pictures, logo, words, colours and typefaces (30 an hour)
+POST /timing        { "url", "find": "beats"|"cuts", "start"?, "duration"? }   → { beats } or { cuts }
 ```
 
 - Each stock result has its preview and a `block` ready for `add_block`: give it a `startTime` (and a `duration`). Its URL can be used directly, or copied into the project with `from-url`.
@@ -683,6 +686,8 @@ DELETE /jobs/{jobId}                                                       → {
 | `music` | A song, from a style and lyrics, or an instrumental | `style`, `lyrics` (`[verse]`/`[chorus]` sections); `instrumental: true` for no vocals (`lyrics` optional: section tags alone, or none) | 10 voice credits a second delivered, up to 300 s |
 | `map` | A silent clip of an animated map: the globe, then stop to stop with the route drawn, down to the last one's streets | `stops` (1–10 `{lat, lng, label?, zoom?}`, in order), `seconds`? (4–60, 12 otherwise), `width`+`height`?, `style`? (`dark`\|`light`), `color`?, `route`? | 10 **voice** credits a second |
 | `3d` | A silent clip of a three.js scene you write, drawn on a GPU | `script` (an ES module, see the **lazybird-video** skill), `files`? (≤20 `{name, url}`), `seconds`? (≤60, 5 otherwise), `width`+`height`?, `transparent`? (a see-through background, in a WebM) | 10 **voice** credits a second |
+| `image-cutout` | A picture without its background: a person, an animal, a product | `imageUrl` | 100 **voice** credits |
+| `video-cutout` | A video without its background, its sound kept, in a see-through WebM | `videoUrl` (≤60 s) | 10 **voice** credits a second |
 | `voice-change` | A recording said again in another voice, its timing and delivery kept | `audioUrl`, `voiceId`, `singing`? | 10 **voice** credits a second, ≤300 s |
 | `stems` | A recording pulled apart: the voices, and everything else | `audioUrl` | 2 **voice** credits a second, ≤1 h |
 | `speakers` | Who speaks when | `audioUrl`, `speakers`? | free |

@@ -1,6 +1,6 @@
 ---
 name: lazybird-video
-description: Advanced motion design for Lazybird videos, through the Lazybird MCP tools or the api.lazybird.app REST API. Covers keyframes, motion paths, SVG line drawing and morphing, text split into words or letters, counters and reveals, transitions built from animations, motion blur, style classes, custom fonts and non-Latin text, variables for re-branding, 3D scenes (three.js) and animated maps, and custom GSAP or canvas scripts that the export renders (particles, self-drawing charts, generative art). Also covers timing, easing and title craft. Use it alongside the lazybird-api skill, which builds the project, its blocks and its export, whenever a video needs more than placed text, footage, music and simple animations (an animated explainer, a motion-graphics ad, kinetic type, a branded template).
+description: Advanced motion design for Lazybird videos, through the Lazybird MCP tools or the api.lazybird.app REST API. Covers keyframes, motion paths, SVG line drawing and morphing, text split into words or letters, counters and reveals, transitions built from animations, motion blur, style classes, custom fonts and non-Latin text, variables for re-branding, 3D scenes (three.js) and animated maps, cutouts and words behind a person, and custom GSAP or canvas scripts that the export renders (particles, self-drawing charts, generative art). Also covers timing, easing and title craft. Use it alongside the lazybird-api skill, which builds the project, its blocks and its export, whenever a video needs more than placed text, footage, music and simple animations (an animated explainer, a motion-graphics ad, kinetic type, a branded template).
 license: MIT
 metadata:
   author: Lazybird
@@ -14,7 +14,7 @@ metadata:
 
 This skill builds on the **lazybird-api** skill's "Building a video": the work loop, canvas, media, the three kinds of block, basic animations and the export. Everything here is still `edit_project` changes. Over REST it is `PATCH /v2/projects/{projectId}` with `{"changes": [...]}`. The full schema of every change is served live by `read_video_guide`, or over REST by `GET /v2/projects/change-schema`, whose `guide` field holds it. If this skill and the live guide disagree, the live guide wins.
 
-Tools: `read_project`, `edit_project`, `search_stock_media`, `search_music`, `add_project_file`, `list_assets`, `start_media_job`/`get_jobs`, `share_project` and `export_project`. Look at the result with `preview_project` (REST: `POST /projects/{id}/preview`): stills at up to six moments, as the export draws them, with a list of what looks wrong. The ready-made looks and pieces, and a guide for each kind of video, are in the lazybird-api skill's "Looks, pieces and guides": use those first, and this skill for what they don't do.
+Tools: `read_project`, `edit_project`, `search_stock_media`, `search_music`, `add_project_file`, `search_icons`, `capture_website`, `read_timing`, `list_assets`, `start_media_job`/`get_jobs`, `share_project` and `export_project`. Look at the result with `preview_project` (REST: `POST /projects/{id}/preview`): stills at up to six moments, as the export draws them, with a list of what looks wrong. The ready-made looks and pieces, and a guide for each kind of video, are in the lazybird-api skill's "Looks, pieces and guides": use those first, and this skill for what they don't do.
 
 ## Elements in full
 
@@ -166,6 +166,15 @@ export default async ({ THREE, renderer, width, height, seconds, files }) => {
 - One hero object beats a crowd, and one camera move that ends on it beats a long orbit. Light it with an environment, a key and a rim. Keep `roughness` around 0.45 or more on metal and bloom to the brightest points, or detail burns out.
 - Put words in the project's own text blocks, over the clip: they stay sharp and the user can edit them. Use 3D text only when the text is the object.
 - A scene may use 3 GB of graphics memory. A script that fails costs nothing, and the job's `error` says why: fix that and send it again. Try a costly idea at 2 or 3 seconds first.
+
+## Words behind someone, and other cutouts
+
+A `video-cutout` job takes the background off a clip of up to 60 seconds, and an `image-cutout` job off a picture. A clip takes 10 to 20 times its length, so cut it to the seconds you need first.
+
+- **Words behind someone:** three layers at the same time and place: the clip, the big title over it, and the clip's cutout on top, muted (`"settings": {"isMuted": true}`) and with the clip's own `fit`. Use 1 to 3 words at the height of the head and shoulders, and check in a preview that they still read.
+- **Somewhere else:** lay the cutout over a picture, a colour or other footage, graded towards what is behind it.
+- **A product alone:** an `image-cutout` of its photo over the brand's colour, with a soft shadow under it.
+- It works best on one person clear of a plain background. Look at a few frames, and use the clip whole where hair, glass or fast motion leave marks.
 
 ## Custom scripts
 
