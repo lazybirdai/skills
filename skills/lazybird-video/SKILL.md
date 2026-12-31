@@ -151,7 +151,7 @@ export default async ({ THREE, renderer, width, height, seconds, files }) => {
   scene.add(hero);
   return (time) => {
     const p = time / seconds, ease = p * p * (3 - 2 * p);
-    camera.position.set(0, 0.4, 9 - 4 * ease);
+    camera.position.set(0, 0.4, 10 - 3 * ease);
     camera.lookAt(0, 0, 0);
     hero.rotation.y = time * 0.5;
     renderer.render(scene, camera);
